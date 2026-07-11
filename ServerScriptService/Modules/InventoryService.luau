@@ -1,0 +1,23 @@
+--!strict
+--SERVICES
+local RS = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+--Modules
+local SetupDataModule = require(RS.Shared.Data.SetupData)
+local DataManager = require(ServerScriptService.Data.DataManager)
+
+--types
+type SetupInfo = SetupDataModule.SetupInfo
+
+local InventoryService = {}
+
+--Add Setup to player inventory
+function InventoryService.AddSetup(player: Player, setupIndex: string)
+	DataManager.AddSetup(player, setupIndex, 1)
+
+	local newQuantity = DataManager.GetSetupQuantity(player, setupIndex)
+	RS.Remotes.Inventory.GetInventory:FireClient(player, "AddSetup", setupIndex, newQuantity)
+end
+
+return InventoryService

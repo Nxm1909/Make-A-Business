@@ -1,0 +1,94 @@
+
+local DataManager = {}
+
+--SERVICES
+local RS = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+--Data template
+local dataTemplate = require(ServerScriptService.Data.DataTemplate)
+
+--Store Profiles
+DataManager.Profiles = {}
+
+function DataManager.AddCash(player: Player, amount: number)
+	local profile = DataManager.Profiles[player]
+	if not profile then return end
+	
+	profile.Data.Cash += amount
+	player.leaderstats.Cash.Value = profile.Data.Cash
+	--RS.Remotes.UpdateCash:FireClient(player, profile.Data.Cash)
+end
+
+function DataManager.SubtractCash(player: Player, amount: number)
+	local profile = DataManager.Profiles[player]
+	if not profile then return end
+
+	profile.Data.Cash -= amount
+	player.leaderstats.Cash.Value = profile.Data.Cash
+	--RS.Remotes.UpdateCash:FireClient(player, profile.Data.Cash)
+end
+
+function DataManager.IncreaseSlots(player: Player, amount: number)
+	local profile = DataManager.Profiles[player]
+	if not profile then return end
+	
+	profile.Data.SlotsOwned += amount
+	player.leaderstats.SlotsOwned.Value = profile.Data.SlotsOwned
+end
+
+function DataManager.AddSetup(player: Player, itemIndex: string, amount: number)
+	local playerProfile = DataManager.Profiles[player]
+	if not playerProfile then return end
+	
+	if not playerProfile.Data.OwnedSetups[itemIndex] then
+		playerProfile.Data.OwnedSetups[itemIndex] = 0
+	end
+	
+	playerProfile.Data.OwnedSetups[itemIndex] += amount
+	
+	print(playerProfile.Data.OwnedSetups)
+end
+
+function DataManager.GetData(player: Player)
+	local profile = DataManager.Profiles[player]
+	if not profile then return nil end
+	
+	return profile.Data
+end
+
+function DataManager.GetSetupQuantity(player: Player, setupIndex: string): number
+	local profile = DataManager.Profiles[player]
+	if not profile then return 0 end
+	
+	return profile.Data.OwnedSetups[setupIndex] or 0
+end
+
+function DataManager.ResetData(player: Player)
+
+	local profile = DataManager.Profiles[player]
+	
+	if profile and DataManager.Template then
+		-- Tạo một bản sao sạch sẽ của Template mặc định
+		local cleanData = {}
+		for key, value in pairs(DataManager.Template) do
+			-- Nếu value là bảng (table) thì clone nhẹ, còn giá trị thường thì gán thẳng
+			if type(value) == "table" then
+				cleanData[key] = table.clone(value)
+			else
+				cleanData[key] = value
+			end
+		end
+		
+		-- Ghi đè toàn bộ Data hiện tại bằng Data rỗng
+		profile.Data = cleanData
+		
+		-- Kick người chơi. ProfileStore sẽ tự động LƯU CÁI DATA RỖNG này một cách an toàn
+		player:Kick("Data ressetted. Please rejoin!")
+	else
+		warn("Can't find Profile or Template")
+	end
+end
+
+
+return DataManager

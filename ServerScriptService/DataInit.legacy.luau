@@ -1,0 +1,87 @@
+--Services
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local ServerScriptService = game:GetService("ServerScriptService")
+local RS = game:GetService("ReplicatedStorage")
+
+--ProfileStore
+local ProfileStore = require(ServerScriptService.Libraries.ProfileStore)
+
+--Modules
+local Base = require(ServerScriptService.Modules.Base)
+
+local function GetStoreName()
+	return RunService:IsStudio() and "Test" or "Live"
+end
+
+local Template = require(ServerScriptService.Data.DataTemplate)
+local DataManager = require(ServerScriptService.Data.DataManager)
+
+--Access Profile Store
+local PlayerStore = ProfileStore.New(GetStoreName(), Template)
+
+--Add playerstore into datamanager
+DataManager.PlayerStore = PlayerStore
+DataManager.Template = Template
+
+--Create leaderstats and sync player data
+local function InitializeData(player: Player, profile: typeof(ProfileStore:StartSessionAsync()))
+	local leaderstats = Instance.new("Folder", player)
+	leaderstats.Name = "leaderstats"
+	
+	local cash = Instance.new("IntValue", leaderstats)
+	cash.Name = "Cash"
+	cash.Value = profile.Data.Cash
+	
+	local SlotsOwned = Instance.new("IntValue", leaderstats)
+	SlotsOwned.Name = "SlotsOwned"
+	SlotsOwned.Value = profile.Data.SlotsOwned
+	
+	--Initialize player's inventory
+	RS.Remotes.Inventory.GetInventory:FireClient(player, "LoadAll", profile.Data.OwnedSetups)
+end
+
+local function PlayerAdded(player: Player)
+	
+	local profile = PlayerStore:StartSessionAsync("Player_" .. player.UserId, {
+		Cancel = function()
+			return player.Parent ~= Players
+		end,
+	})
+	
+	if profile ~= nil then
+		profile:AddUserId(player.UserId)
+		profile:Reconcile()
+		
+		--Handle Session locking
+		profile.OnSessionEnd:Connect(function()
+			DataManager.Profiles[player] = nil
+			player:Kick("Profile session end - please rejoin!")
+		end)
+		
+		if player.Parent == Players then
+			DataManager.Profiles[player] = profile
+			InitializeData(player, profile)
+			Base.LoadExistedTables(player)
+		else
+			profile:EndSession()
+		end
+	else
+		player:Kick("Data error occurred. Please Rejoin!.")
+	end
+	
+end
+
+--early joiners
+for _, player in Players:GetPlayers() do
+	task.spawn(PlayerAdded, player)
+end
+
+Players.PlayerAdded:Connect(PlayerAdded)
+
+Players.PlayerRemoving:Connect(function(player)
+	local profile = DataManager.Profiles[player]
+	if not profile then return end --Somehow the session is ended above
+	profile:EndSession()
+	DataManager[player] = nil
+end)
