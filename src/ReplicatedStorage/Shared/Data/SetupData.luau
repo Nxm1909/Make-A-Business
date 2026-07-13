@@ -2,39 +2,39 @@ export type SetupInfo = {
 	Order: number,
 	Name: string,
 	Price: number,
-	Image: string
+	Image: string,
 }
 
-local SetupData : {[string]: SetupInfo} = {
+local SetupData: { [string]: SetupInfo } = {
 	Basic = {
 		Order = 1,
 		Name = "Basic Setup",
 		Price = 0,
-		Image = "rbxassetid://87445064134184"
+		Image = "rbxassetid://87445064134184",
 	},
 	Minimalist = {
 		Order = 2,
 		Name = "Minimalist Setup",
 		Price = 500,
-		Image = "rbxassetid://124326964382765"
+		Image = "rbxassetid://124326964382765",
 	},
 	ErgonomicDesk = {
 		Order = 3,
 		Name = "Ergonomic Desk Setup",
 		Price = 2000,
-		Image = "rbxassetid://81160350849741"
+		Image = "rbxassetid://81160350849741",
 	},
 	ExecutiveSuite = {
 		Order = 4,
-		Name = "Executive Suite Setup",
+		Name = "Pro Executive Suite Setup",
 		Price = 5000,
-		Image = "rbxassetid://128230983204570"
+		Image = "rbxassetid://128230983204570",
 	},
 	BookshelfDesk = {
 		Order = 5,
 		Name = "Bookshelf Desk Setup",
 		Price = 10000,
-		Image = "rbxassetid://135474847227672"
+		Image = "rbxassetid://135474847227672",
 	},
 }
 
