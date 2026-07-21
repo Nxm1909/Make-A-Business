@@ -24,6 +24,13 @@ function TableSpawner.SparkleEffect(targetPart: BasePart)
 	Debris:AddItem(newVFX, 1.5)
 end
 
+function TableSpawner.BoxExplosionEffect(setupModel: Model)
+	local centerCFrame, modelSize = setupModel:GetBoundingBox()
+
+	print(centerCFrame)
+	print(modelSize)
+end
+
 -- Thêm tham số playEffect (mặc định là có hiệu ứng nếu không truyền gì)
 function TableSpawner.SpawnTable(spawnLocation: Part, tableModel: Model, baseModel: Model, playEffect: boolean?)
 	local tableHolder = baseModel:FindFirstChild("Tables")
@@ -32,7 +39,7 @@ function TableSpawner.SpawnTable(spawnLocation: Part, tableModel: Model, baseMod
 
 	local slotNum = spawnLocation:GetAttribute("Slot") or spawnLocation.Name
 	tableModel:SetAttribute("SlotNumber", tonumber(slotNum))
-	
+
 	-- Tìm Index chuẩn của Bàn để lưu vào Attribute (Ví dụ "Basic" thay vì "Basic Setup")
 	local SetupData = require(RS.Shared.Data.SetupData)
 	local setupIndex = tableModel.Name
@@ -65,12 +72,7 @@ function TableSpawner.SpawnTable(spawnLocation: Part, tableModel: Model, baseMod
 	tableModel.Parent = tableHolder
 
 	--Confetti effect
-	if tableModel.PrimaryPart then
-		TableSpawner.SparkleEffect(tableModel.PrimaryPart)
-	else
-		TableSpawner.SparkleEffect(tableModel:GetChildren()[1])
-	end
-
+	TableSpawner.BoxExplosionEffect(tableModel)
 	-- 3. Tạo biến ảo CFrameValue để Tween kéo
 	local cframeValue = Instance.new("CFrameValue")
 	cframeValue.Value = startCFrame
