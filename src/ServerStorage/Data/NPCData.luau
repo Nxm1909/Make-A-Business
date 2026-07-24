@@ -16,6 +16,7 @@ local NPCData = {
 			Chance = 1/2,
 			Power = 20,
 			Cooldown = 1,
+			Cost = 200,
 		},
 		
 		WhiteCollarDog = {
@@ -24,6 +25,7 @@ local NPCData = {
 			Chance = 1/4,
 			Power = 25,
 			Cooldown = 1,
+			Cost = 250,
 		},
 		
 		MrToilet = {
@@ -32,6 +34,7 @@ local NPCData = {
 			Chance = 1/5,
 			Power = 25,
 			Cooldown = 1,
+			Cost = 350,
 		},
 		
 		Dilophosaurus = {
@@ -39,8 +42,9 @@ local NPCData = {
 			Rarity = "Common",
 			Chance = 1/5,
 			Power = 50,
-			Cooldown = 1.2
-		}
+			Cooldown = 1.2,
+			Cost = 400,
+		},
 	},
 	
 }

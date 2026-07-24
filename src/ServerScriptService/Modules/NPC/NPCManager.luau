@@ -1,5 +1,6 @@
 --SERVICES--
 local ServerScriptService = game:GetService("ServerScriptService")
+local RS = game:GetService("ReplicatedStorage")
 
 --MODULES--
 local NPCSpawner = require(ServerScriptService.Modules.NPC.NPCSpawner)
@@ -31,7 +32,7 @@ end
 function NPCManager.RegisterNPCToTable(npcObject: NPC)
 	table.insert(NPCManager.ActiveNPCs, npcObject)
 	local npcModel = npcObject.Model
-	
+
 	npcModel.Destroying:Connect(function()
 		local npcInTable = table.find(NPCManager.ActiveNPCs, npcObject)
 		if npcInTable then
@@ -40,15 +41,16 @@ function NPCManager.RegisterNPCToTable(npcObject: NPC)
 	end)
 end
 
-
 function NPCManager.SpawnLoop()
 	while true do
-		if NPCManager.ShouldSpawn() then 
+		if NPCManager.ShouldSpawn() then
 			-- Spawn cho tới khi đủ MinNPC
 			while NPCManager.CanSpawn() and NPCManager.ShouldSpawn() do
 				local npcObject = NPCSpawner.SpawnNPC()
+				--Attach proximity prompt for handling buy--
+				NPCManager.AttachProximityPrompt(npcObject)
+
 				NPCManager.RegisterNPCToTable(npcObject)
-				print(#NPCManager.ActiveNPCs)
 				task.wait(NPCManager.Config.SpawnInterval)
 			end
 		end
@@ -60,4 +62,15 @@ task.spawn(function()
 	NPCManager.SpawnLoop()
 end)
 
+--UI HANDLING--
+function NPCManager.AttachProximityPrompt(npcObject: NPC)
+	local npcModel = npcObject.Model
+	local prox = Instance.new("ProximityPrompt")
+	prox.Name = "HireNPC"
+	prox.ObjectText = "HireNPC"
+	prox.RequiresLineOfSight = false
+	prox.MaxActivationDistance = 6
+	prox.HoldDuration = 0.5
+	prox.Parent = npcModel:FindFirstChild("HumanoidRootPart") or npcModel
+end
 return NPCManager

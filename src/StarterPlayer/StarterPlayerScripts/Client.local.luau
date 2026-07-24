@@ -7,6 +7,7 @@ local BaseBillBoard = require(UIFolder:WaitForChild("BaseUI"))
 local UpgradeBoardClient = require(UIFolder:WaitForChild("UpgradeBoardClient"))
 local ShopController = require(UIFolder:WaitForChild("ShopController"))
 local InventoryController = require(UIFolder:WaitForChild("InventoryController"))
+local HireNPCUI = require(UIFolder:WaitForChild("HireNPCUI"))
 
 local Remotes = RS:WaitForChild("Remotes")
 
