@@ -26,9 +26,6 @@ end
 
 function TableSpawner.BoxExplosionEffect(setupModel: Model)
 	local centerCFrame, modelSize = setupModel:GetBoundingBox()
-
-	print(centerCFrame)
-	print(modelSize)
 end
 
 -- Thêm tham số playEffect (mặc định là có hiệu ứng nếu không truyền gì)

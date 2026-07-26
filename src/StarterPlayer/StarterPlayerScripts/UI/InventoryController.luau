@@ -9,69 +9,111 @@ local setupData = require(RS.Shared.Data.SetupData)
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 local inventoryUI = playerGui:WaitForChild("Inventory")
-local itemHolder = inventoryUI.Setups.Main:WaitForChild("Frame").ItemHolder
+local holderFrame = inventoryUI.Main:WaitForChild("HolderFrame")
+local containerFrame = holderFrame:WaitForChild("ContainerFrame")
+local itemHolder = containerFrame.ItemHolder
 local templateItem = itemHolder:FindFirstChild("ItemTemplate")
+
+--UTILS--
+local function changeTabButtonUI(button: ImageButton, activeState: boolean)
+	local activeID = button:GetAttribute("ActiveID")
+	local inActiveID = button:GetAttribute("InActiveID")
+
+	if activeState == true then
+		button.Image = activeID
+	elseif activeState == false then
+		button.Image = inActiveID
+	end
+end
 
 local InventoryController = {}
 
 InventoryController.ReplacedTarget = nil
 
 function InventoryController.OpenInventory()
-	local openButton = inventoryUI:WaitForChild("Setups").btn_open
-	local mainScreen = inventoryUI:WaitForChild("Setups").Main
+	local openButton = inventoryUI.Main:WaitForChild("btn_open")
+	local holderFrame = inventoryUI.Main.HolderFrame
 
 	openButton.MouseButton1Click:Connect(function()
-		mainScreen.Enabled = true
+		inventoryUI.Main.Enabled = true
+		holderFrame.Visible = true
 		openButton.Visible = false
 	end)
 end
 
 function InventoryController.CloseInventory()
-	local openButton = inventoryUI:WaitForChild("Setups").btn_open
-	local mainScreen = inventoryUI:WaitForChild("Setups").Main
-	local closeButton = mainScreen.btn_close
+	local openButton = inventoryUI.Main:WaitForChild("btn_open")
+	local holderFrame = inventoryUI.Main.HolderFrame
+	local closeButton = containerFrame.CloseButton
 
 	closeButton.MouseButton1Click:Connect(function()
-		mainScreen.Enabled = false
+		holderFrame.Visible = false
 		openButton.Visible = true
+	end)
+end
+
+function InventoryController.HandleTabButtonSelected()
+	local setupsTabButton = containerFrame.SetupsButton
+	local employeesButton = containerFrame.EmployeesButton
+
+	--SET SETUPS BUTTON AS DEFAULT--
+	changeTabButtonUI(setupsTabButton, true)
+
+	setupsTabButton.Activated:Connect(function()
+		changeTabButtonUI(setupsTabButton, true)
+		--turn off employee tab button--
+		changeTabButtonUI(employeesButton, false)
+	end)
+
+	employeesButton.Activated:Connect(function()
+		changeTabButtonUI(employeesButton, true)
+		--turn off setups tab button--
+		changeTabButtonUI(setupsTabButton, false)
 	end)
 end
 
 function InventoryController.UpdateItemUI(itemIndex: string, quantity: number) --Index trong setupData
 	local existingItem = itemHolder:FindFirstChild(itemIndex)
 
+	-- Nếu quantity <= 0, xóa item khỏi UI
+	if quantity <= 0 then
+		if existingItem then
+			existingItem:Destroy()
+		end
+		return
+	end
+
 	if existingItem then
-		local quantityLabel = existingItem:FindFirstChild("txt_quantity")
-		local itemImage = existingItem:FindFirstChild("img_item")
+		local quantityLabel = existingItem:FindFirstChild("Quantity")
+		local itemImage = existingItem:FindFirstChild("ItemImage")
 
 		if quantityLabel and itemImage then
 			quantityLabel.Text = "x" .. quantity
 		end
 	else
-		local newItem = templateItem:Clone()
+		local newItem = templateItem:Clone() --This new item is a text button--
 		newItem.Name = itemIndex
 		newItem.Parent = itemHolder
 		newItem.Visible = true
 
-		local quantityLabel = newItem:FindFirstChild("txt_quantity")
-		local itemImage = newItem:FindFirstChild("img_item")
+		local quantityLabel = newItem:FindFirstChild("Quantity")
+		local itemImage = newItem:FindFirstChild("ItemImage")
 
 		if quantityLabel and itemImage then
 			quantityLabel.Text = "x" .. quantity
-			print(itemIndex)
 			itemImage.Image = setupData[itemIndex].Image
 		end
 
-		itemImage.MouseButton1Click:Connect(function()
+		newItem.MouseButton1Click:Connect(function()
 			local target = InventoryController.ReplacedTarget
 			if target ~= nil then
 				RS.Remotes.Inventory.ReplaceSetup:FireServer(target.SlotNumber, target.OldSetupName, itemIndex)
 				--Close inventory
-				local openButton = inventoryUI:WaitForChild("Setups").btn_open
-				local mainScreen = inventoryUI:WaitForChild("Setups").Main
+				local openButton = inventoryUI.Main.btn_open
+				local holderFrame = inventoryUI.Main.HolderFrame
 
 				openButton.Visible = true
-				mainScreen.Enabled = false
+				holderFrame.Visible = false
 
 				InventoryController.ReplacedTarget = nil
 			end
@@ -93,7 +135,9 @@ ProximityPromptService.PromptTriggered:Connect(function(triggeredPrompt: Proximi
 			}
 		end
 
-		inventoryUI.Setups.Main.Enabled = true
+		inventoryUI.Main.Enabled = true
+		inventoryUI.Main.HolderFrame.Visible = true
+		inventoryUI.Main.btn_open.Visible = false
 	end
 end)
 
@@ -106,15 +150,21 @@ RS.Remotes.Inventory.GetInventory.OnClientEvent:Connect(function(action: string,
 				InventoryController.UpdateItemUI(setupIndex, quantity)
 			end
 		end
-	elseif action == "AddSetup" then
+	elseif action == "UpdateSetup" then
 		local setupIndex, newQuantity = ...
 		InventoryController.UpdateItemUI(setupIndex, newQuantity)
 	end
 end)
 
 task.spawn(function()
+	-- Khởi tạo trạng thái ban đầu: Hiện nút open, ẩn bảng Inventory
+	inventoryUI.Main.Enabled = true
+	inventoryUI.Main.HolderFrame.Visible = false
+	inventoryUI.Main.btn_open.Visible = true
+
 	InventoryController.OpenInventory()
 	InventoryController.CloseInventory()
+	InventoryController.HandleTabButtonSelected()
 end)
 
 return InventoryController
