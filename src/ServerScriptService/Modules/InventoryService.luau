@@ -17,14 +17,14 @@ function InventoryService.AddSetup(player: Player, setupIndex: string)
 	DataManager.AddSetup(player, setupIndex, 1)
 
 	local newQuantity = DataManager.GetSetupQuantity(player, setupIndex)
-	RS.Remotes.Inventory.GetInventory:FireClient(player, "AddSetup", setupIndex, newQuantity)
+	RS.Remotes.Inventory.GetInventory:FireClient(player, "UpdateSetup", setupIndex, newQuantity)
 end
 
 function InventoryService.RemoveSetup(player: Player, setupIndex: string)
 	DataManager.RemoveSetup(player, setupIndex, 1)
 
 	local newQuantity = DataManager.GetSetupQuantity(player, setupIndex)
-	RS.Remotes.Inventory.GetInventory:FireClient(player, "AddSetup", setupIndex, newQuantity)
+	RS.Remotes.Inventory.GetInventory:FireClient(player, "UpdateSetup", setupIndex, newQuantity)
 end
 
 function InventoryService.HasSetup(player: Player, setupIndex: string): boolean

@@ -27,7 +27,6 @@ function HireNPCUI.Main(NPCData)
 		--SYNC RECEIVED NPC DATA TO HIREUI--
 		HireUI.Enabled = true
 	end
-	print(NPCData)
 
 	local containerFrame = HireUI.HolderFrame:WaitForChild("ContainerFrame")
 	local yesButton = containerFrame:WaitForChild("YesButton")

@@ -40,6 +40,17 @@ function NPCManager.RegisterNPCToTable(npcObject: NPC)
 		end
 	end)
 end
+--UI HANDLING--
+function NPCManager.AttachProximityPrompt(npcObject: NPC)
+	local npcModel = npcObject.Model
+	local prox = Instance.new("ProximityPrompt")
+	prox.Name = "HireNPC"
+	prox.ObjectText = "HireNPC"
+	prox.RequiresLineOfSight = false
+	prox.MaxActivationDistance = 6
+	prox.HoldDuration = 0.5
+	prox.Parent = npcModel:FindFirstChild("HumanoidRootPart") or npcModel
+end
 
 function NPCManager.SpawnLoop()
 	while true do
@@ -54,7 +65,7 @@ function NPCManager.SpawnLoop()
 				task.wait(NPCManager.Config.SpawnInterval)
 			end
 		end
-		task.wait(0.1) -- Mỗi giây check 1 lần xem có cần spawn thêm không
+		task.wait(1) -- Mỗi giây check 1 lần xem có cần spawn thêm không
 	end
 end
 
@@ -62,15 +73,4 @@ task.spawn(function()
 	NPCManager.SpawnLoop()
 end)
 
---UI HANDLING--
-function NPCManager.AttachProximityPrompt(npcObject: NPC)
-	local npcModel = npcObject.Model
-	local prox = Instance.new("ProximityPrompt")
-	prox.Name = "HireNPC"
-	prox.ObjectText = "HireNPC"
-	prox.RequiresLineOfSight = false
-	prox.MaxActivationDistance = 6
-	prox.HoldDuration = 0.5
-	prox.Parent = npcModel:FindFirstChild("HumanoidRootPart") or npcModel
-end
 return NPCManager
