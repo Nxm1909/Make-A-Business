@@ -2,19 +2,35 @@
 local RS = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
+local TweenService = game:GetService("TweenService")
 
 --Objects data
 local setupData = require(RS.Shared.Data.SetupData)
+local npcData = require(RS.Shared.Data.NPCData)
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 local inventoryUI = playerGui:WaitForChild("Inventory")
-local holderFrame = inventoryUI.Main:WaitForChild("HolderFrame")
-local containerFrame = holderFrame:WaitForChild("ContainerFrame")
-local itemHolder = containerFrame.ItemHolder
-local templateItem = itemHolder:FindFirstChild("ItemTemplate")
+local containerFrame = inventoryUI.Main:WaitForChild("HolderFrame").ContainerFrame
+local mainInventory = containerFrame:WaitForChild("MainInventory")
+local setupDetailFrame = containerFrame:WaitForChild("SetupDetailFrame")
+local npcDetailFrame = containerFrame:WaitForChild("NPCDetailFrame")
+local setupsHolder = mainInventory.SetupsHolder
+local employeesHolder = mainInventory.EmployeesHolder
+local templateItem = setupsHolder:FindFirstChild("ItemTemplate")
+
+--VARIBALES--
+local LAYOUT_POSITIONS = {
+	MAIN_CENTER = UDim2.new(0.05, 0, 0, 0),
+	MAIN_SHIFTED = UDim2.new(-0.071, 0, 0, 0),
+	DETAIL_FRAME = UDim2.new(0.68, 0, 0, 0),
+}
+
+local currentSelectedItemIndex: string? = nil
 
 --UTILS--
+local NPCDataUtils = require(RS.Shared.Utils.NPCUtils)
+
 local function changeTabButtonUI(button: ImageButton, activeState: boolean)
 	local activeID = button:GetAttribute("ActiveID")
 	local inActiveID = button:GetAttribute("InActiveID")
@@ -41,20 +57,39 @@ function InventoryController.OpenInventory()
 	end)
 end
 
+local function SetUILayoutState(isDetailOpen: boolean, animate: boolean?)
+	local targetMainFramePosition = isDetailOpen and LAYOUT_POSITIONS.MAIN_SHIFTED or LAYOUT_POSITIONS.MAIN_CENTER
+	local tweenInfo = TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+	if animate then
+		local tween = TweenService:Create(mainInventory, tweenInfo, { Position = targetMainFramePosition })
+		tween:Play()
+	else
+		mainInventory.Position = targetMainFramePosition
+	end
+
+	setupDetailFrame.Visible = isDetailOpen
+	if isDetailOpen then
+		-- setupDetailFrame.Position = LAYOUT_POSITIONS.DETAIL_FRAME
+	end
+end
+
 function InventoryController.CloseInventory()
 	local openButton = inventoryUI.Main:WaitForChild("btn_open")
 	local holderFrame = inventoryUI.Main.HolderFrame
-	local closeButton = containerFrame.CloseButton
+	local closeButton = mainInventory.CloseButton
 
 	closeButton.MouseButton1Click:Connect(function()
 		holderFrame.Visible = false
 		openButton.Visible = true
+		--Close detailFrame va reset currentselectedItem
+		SetUILayoutState(false, false)
+		currentSelectedItemIndex = nil
 	end)
 end
 
-function InventoryController.HandleTabButtonSelected()
-	local setupsTabButton = containerFrame.SetupsButton
-	local employeesButton = containerFrame.EmployeesButton
+local function HandleTabButtonSelected()
+	local setupsTabButton = mainInventory.SetupsButton
+	local employeesButton = mainInventory.EmployeesButton
 
 	--SET SETUPS BUTTON AS DEFAULT--
 	changeTabButtonUI(setupsTabButton, true)
@@ -63,17 +98,67 @@ function InventoryController.HandleTabButtonSelected()
 		changeTabButtonUI(setupsTabButton, true)
 		--turn off employee tab button--
 		changeTabButtonUI(employeesButton, false)
+		--Show the setups--
+		setupsHolder.Visible = true
+		employeesHolder.Visible = false
 	end)
 
 	employeesButton.Activated:Connect(function()
 		changeTabButtonUI(employeesButton, true)
 		--turn off setups tab button--
 		changeTabButtonUI(setupsTabButton, false)
+		--Show the employees--
+		setupsHolder.Visible = false
+		employeesHolder.Visible = true
 	end)
 end
 
+local function UpdateDetailPanelContent(itemIndex: string, itemType: string)
+	--Tu dong lay itemData tu itemIndex
+	if itemType == "Setup" then
+		local itemInfo = setupData[itemIndex]
+		if not itemInfo then
+			return
+		end
+
+		setupDetailFrame.CashFrame.CashMultiply.Text = "x" .. (itemInfo.MoneyMultiply or 1)
+		setupDetailFrame.CooldownFrame.Cooldown.Text = "-" .. (itemInfo.CooldownReduciton or 0) .. "%"
+		setupDetailFrame.ImageFrame.ItemImage.Image = itemInfo.Image
+		setupDetailFrame.ItemName.Text = itemInfo.Name
+
+		setupDetailFrame.PlaceButton.MouseButton1Click:Connect(function()
+			local target = InventoryController.ReplacedTarget
+			if target ~= nil then
+				RS.Remotes.Inventory.ReplaceSetup:FireServer(target.SlotNumber, target.OldSetupName, itemIndex)
+				--Close inventory
+				local openButton = inventoryUI.Main.btn_open
+				local holderFrame = inventoryUI.Main.HolderFrame
+
+				openButton.Visible = true
+				holderFrame.Visible = false
+
+				InventoryController.ReplacedTarget = nil
+			end
+		end)
+	end
+end
+
+local function OnItemSelected(itemIndex: string)
+	--Case1: player click the already selected item -> close detailPanel, reset variable
+	if currentSelectedItemIndex == itemIndex then
+		SetUILayoutState(false, false)
+		currentSelectedItemIndex = nil
+		return
+	end
+
+	--Case2: Player click on the item is not selected yet -> open detailPane, set variable
+	currentSelectedItemIndex = itemIndex
+	UpdateDetailPanelContent(itemIndex, "Setup")
+	SetUILayoutState(true, true)
+end
+
 function InventoryController.UpdateItemUI(itemIndex: string, quantity: number) --Index trong setupData
-	local existingItem = itemHolder:FindFirstChild(itemIndex)
+	local existingItem = setupsHolder:FindFirstChild(itemIndex)
 
 	-- Nếu quantity <= 0, xóa item khỏi UI
 	if quantity <= 0 then
@@ -93,30 +178,22 @@ function InventoryController.UpdateItemUI(itemIndex: string, quantity: number) -
 	else
 		local newItem = templateItem:Clone() --This new item is a text button--
 		newItem.Name = itemIndex
-		newItem.Parent = itemHolder
+		newItem.Parent = setupsHolder
 		newItem.Visible = true
 
 		local quantityLabel = newItem:FindFirstChild("Quantity")
+		local itemName = newItem:FindFirstChild("Name")
 		local itemImage = newItem:FindFirstChild("ItemImage")
 
 		if quantityLabel and itemImage then
 			quantityLabel.Text = "x" .. quantity
 			itemImage.Image = setupData[itemIndex].Image
+			itemName.Text = setupData[itemIndex].Name
 		end
 
+		--TODO: Separed replace to other place, this is for detail frame only--
 		newItem.MouseButton1Click:Connect(function()
-			local target = InventoryController.ReplacedTarget
-			if target ~= nil then
-				RS.Remotes.Inventory.ReplaceSetup:FireServer(target.SlotNumber, target.OldSetupName, itemIndex)
-				--Close inventory
-				local openButton = inventoryUI.Main.btn_open
-				local holderFrame = inventoryUI.Main.HolderFrame
-
-				openButton.Visible = true
-				holderFrame.Visible = false
-
-				InventoryController.ReplacedTarget = nil
-			end
+			OnItemSelected(itemIndex)
 		end)
 	end
 end
@@ -164,7 +241,7 @@ task.spawn(function()
 
 	InventoryController.OpenInventory()
 	InventoryController.CloseInventory()
-	InventoryController.HandleTabButtonSelected()
+	HandleTabButtonSelected()
 end)
 
 return InventoryController

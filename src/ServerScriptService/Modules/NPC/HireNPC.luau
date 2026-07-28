@@ -4,10 +4,10 @@ local RS = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 --DATA--
-local NPCData = require(ServerStorage.Data.NPCData)
+local NPCData = require(RS.Shared.Data.NPCData)
 
 --UTILS--
-local NPCUtils = require(ServerStorage.Data.NPCUtils)
+local NPCUtils = require(RS.Shared.Utils.NPCUtils)
 
 local HireNPC = {}
 

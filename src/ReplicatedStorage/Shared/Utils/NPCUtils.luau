@@ -1,8 +1,9 @@
 --SERVICES--
 local ServerStorage = game:GetService("ServerStorage")
+local RS = game:GetService("ReplicatedStorage")
 
 --MODULES--
-local NPCData = require(ServerStorage.Data.NPCData)
+local NPCData = require(RS.Shared.Data.NPCData)
 
 local NPCUtils = {}
 
