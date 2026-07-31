@@ -26,8 +26,8 @@ local uuidToCardMap: { [string]: GuiObject } = {}
 --VARIBALES--
 local LAYOUT_POSITIONS = {
 	MAIN_CENTER = UDim2.new(0.05, 0, 0, 0),
-	MAIN_SHIFTED = UDim2.new(-0.071, 0, 0, 0),
-	DETAIL_FRAME = UDim2.new(0.68, 0, 0, 0),
+	DETAIL_FRAME_SHIFTED = UDim2.new(0.89, 0, 0.231, 0),
+	DETAIL_FRAME = UDim2.new(0.769, 0, 0.231, 0),
 }
 
 local currentSelectedItemIndex: string? = nil
@@ -61,19 +61,21 @@ function InventoryController.OpenInventory()
 	end)
 end
 
-local function SetUILayoutState(isDetailOpen: boolean, animate: boolean?)
-	local targetMainFramePosition = isDetailOpen and LAYOUT_POSITIONS.MAIN_SHIFTED or LAYOUT_POSITIONS.MAIN_CENTER
+local function SetUILayoutState(isDetailOpen: boolean, itemType: string?)
 	local tweenInfo = TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
-	if animate then
-		local tween = TweenService:Create(mainInventory, tweenInfo, { Position = targetMainFramePosition })
-		tween:Play()
-	else
-		mainInventory.Position = targetMainFramePosition
-	end
 
-	setupDetailFrame.Visible = isDetailOpen
-	if isDetailOpen then
-		-- setupDetailFrame.Position = LAYOUT_POSITIONS.DETAIL_FRAME
+	if itemType then
+		-- Chỉ tác động đến frame của đúng loại đang chọn
+		local detailFrame = (itemType == "Setup") and setupDetailFrame or npcDetailFrame
+		local targetPos = isDetailOpen and LAYOUT_POSITIONS.DETAIL_FRAME_SHIFTED or LAYOUT_POSITIONS.DETAIL_FRAME
+		TweenService:Create(detailFrame, tweenInfo, { Position = targetPos }):Play()
+		detailFrame.Visible = isDetailOpen
+	else
+		-- Đóng tất cả (khi bấm nút Close Inventory)
+		setupDetailFrame.Visible = false
+		npcDetailFrame.Visible = false
+		setupDetailFrame.Position = LAYOUT_POSITIONS.DETAIL_FRAME
+		npcDetailFrame.Position = LAYOUT_POSITIONS.DETAIL_FRAME
 	end
 end
 
@@ -86,7 +88,7 @@ function InventoryController.CloseInventory()
 		holderFrame.Visible = false
 		openButton.Visible = true
 		--Close detailFrame va reset currentselectedItem
-		SetUILayoutState(false, false)
+		SetUILayoutState(false, nil)
 		currentSelectedItemIndex = nil
 	end)
 end
@@ -105,6 +107,9 @@ local function HandleTabButtonSelected()
 		--Show the setups--
 		setupsHolder.Visible = true
 		employeesHolder.Visible = false
+		--Close detailFrame va reset currentselectedItem
+		SetUILayoutState(false, nil)
+		currentSelectedItemIndex = nil
 	end)
 
 	employeesButton.Activated:Connect(function()
@@ -114,13 +119,16 @@ local function HandleTabButtonSelected()
 		--Show the employees--
 		setupsHolder.Visible = false
 		employeesHolder.Visible = true
+		--Close detailFrame va reset currentselectedItem
+		SetUILayoutState(false, nil)
+		currentSelectedItemIndex = nil
 	end)
 end
 
-local function UpdateDetailPanelContent(itemIndex: string, itemType: string)
+local function UpdateDetailPanelContent(itemIndex: string, itemValue, itemType: string)
 	--Tu dong lay itemData tu itemIndex
 	if itemType == "Setup" then
-		local itemInfo = setupData[itemIndex]
+		local itemInfo = itemValue
 		if not itemInfo then
 			return
 		end
@@ -145,21 +153,28 @@ local function UpdateDetailPanelContent(itemIndex: string, itemType: string)
 				InventoryController.ReplacedTarget = nil
 			end
 		end)
+	elseif itemType == "NPC" then
+		local npcRecord = itemValue
+
+		npcDetailFrame.CashFrame.Power.Text = (npcRecord.Power or 1)
+		npcDetailFrame.CooldownFrame.Cooldown.Text = (npcRecord.Cooldown or 0) .. "%"
+		-- npcDetailFrame.ImageFrame.ItemImage.Image = itemInfo.Image
+		npcDetailFrame.ItemName.Text = itemIndex --TODO: actual name
 	end
 end
 
-local function OnItemSelected(itemIndex: string)
+local function OnItemSelected(itemIndex: string, itemValue, itemType: string)
 	--Case1: player click the already selected item -> close detailPanel, reset variable
 	if currentSelectedItemIndex == itemIndex then
-		SetUILayoutState(false, false)
+		SetUILayoutState(false, itemType)
 		currentSelectedItemIndex = nil
 		return
 	end
 
 	--Case2: Player click on the item is not selected yet -> open detailPane, set variable
 	currentSelectedItemIndex = itemIndex
-	UpdateDetailPanelContent(itemIndex, "Setup")
-	SetUILayoutState(true, true)
+	UpdateDetailPanelContent(itemIndex, itemValue, itemType)
+	SetUILayoutState(true, itemType)
 end
 
 function InventoryController.UpdateItemUI(itemIndex: string, quantity: number) --Index trong setupData
@@ -197,7 +212,7 @@ function InventoryController.UpdateItemUI(itemIndex: string, quantity: number) -
 		end
 
 		newItem.MouseButton1Click:Connect(function()
-			OnItemSelected(itemIndex)
+			OnItemSelected(itemIndex, setupData[itemIndex], "Setup")
 		end)
 	end
 end
@@ -206,7 +221,7 @@ end
 local function AddNPCCard(npcUUID: string, npcRecord)
 	local npcIndex = npcRecord.Index
 	local npcRarity = npcRecord.Rarity
-	local npcData = NPCDataUtil.GetDataByIndexAndRarity(npcIndex, npcRarity)
+	local npcBaseData = NPCDataUtil.GetDataByIndexAndRarity(npcIndex, npcRarity)
 
 	-- Tránh duplicate card
 	if uuidToCardMap[npcUUID] then
@@ -240,6 +255,10 @@ local function AddNPCCard(npcUUID: string, npcRecord)
 
 	-- Lưu vào map để có thể xóa sau này
 	uuidToCardMap[npcUUID] = newCard
+
+	newCard.MouseButton1Click:Connect(function()
+		OnItemSelected(npcUUID, npcRecord, "NPC")
+	end)
 end
 
 -- Xóa thẻ NPC khỏi EmployeesHolder khi NPC bị bán/xóa
@@ -275,15 +294,19 @@ RS.Remotes.Inventory.GetInventory.OnClientEvent:Connect(function(action: string,
 	if action == "LoadAll" then
 		--First called when join the game, called in DataInit
 		local ownedSetups, ownedNPCs = ...
-		for setupIndex, quantity in pairs(ownedSetups) do
-			if setupIndex then
-				InventoryController.UpdateItemUI(setupIndex, quantity)
+		if ownedSetups then
+			for setupIndex, quantity in pairs(ownedSetups) do
+				if setupIndex then
+					InventoryController.UpdateItemUI(setupIndex, quantity)
+				end
 			end
 		end
 
-		for npcUUID, npcRecord in pairs(ownedNPCs) do
-			if npcUUID then
-				AddNPCCard(npcUUID, npcRecord)
+		if ownedNPCs then
+			for npcUUID, npcRecord in pairs(ownedNPCs) do
+				if npcUUID then
+					AddNPCCard(npcUUID, npcRecord)
+				end
 			end
 		end
 	elseif action == "UpdateSetup" then
