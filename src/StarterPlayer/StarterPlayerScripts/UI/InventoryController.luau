@@ -18,6 +18,10 @@ local npcDetailFrame = containerFrame:WaitForChild("NPCDetailFrame")
 local setupsHolder = mainInventory.SetupsHolder
 local employeesHolder = mainInventory.EmployeesHolder
 local templateItem = setupsHolder:FindFirstChild("ItemTemplate")
+local npcCardTemplate = employeesHolder:FindFirstChild("NPCCardTemplate")
+
+-- Ánh xạ UUID -> Card UI (để xóa card khi NPC bị xóa khỏi kho)
+local uuidToCardMap: { [string]: GuiObject } = {}
 
 --VARIBALES--
 local LAYOUT_POSITIONS = {
@@ -29,7 +33,7 @@ local LAYOUT_POSITIONS = {
 local currentSelectedItemIndex: string? = nil
 
 --UTILS--
-local NPCDataUtils = require(RS.Shared.Utils.NPCUtils)
+local NPCDataUtil = require(RS.Shared.Utils.NPCUtils)
 
 local function changeTabButtonUI(button: ImageButton, activeState: boolean)
 	local activeID = button:GetAttribute("ActiveID")
@@ -126,7 +130,8 @@ local function UpdateDetailPanelContent(itemIndex: string, itemType: string)
 		setupDetailFrame.ImageFrame.ItemImage.Image = itemInfo.Image
 		setupDetailFrame.ItemName.Text = itemInfo.Name
 
-		setupDetailFrame.PlaceButton.MouseButton1Click:Connect(function()
+		-- Dùng :Once để tránh event bị gán lặp nhiều lần khi đổi item được chọn
+		setupDetailFrame.PlaceButton.MouseButton1Click:Once(function()
 			local target = InventoryController.ReplacedTarget
 			if target ~= nil then
 				RS.Remotes.Inventory.ReplaceSetup:FireServer(target.SlotNumber, target.OldSetupName, itemIndex)
@@ -191,10 +196,58 @@ function InventoryController.UpdateItemUI(itemIndex: string, quantity: number) -
 			itemName.Text = setupData[itemIndex].Name
 		end
 
-		--TODO: Separed replace to other place, this is for detail frame only--
 		newItem.MouseButton1Click:Connect(function()
 			OnItemSelected(itemIndex)
 		end)
+	end
+end
+
+-- Thêm thẻ NPC mới vào EmployeesHolder khi mua NPC thành công
+local function AddNPCCard(npcUUID: string, npcRecord)
+	local npcIndex = npcRecord.Index
+	local npcRarity = npcRecord.Rarity
+	local npcData = NPCDataUtil.GetDataByIndexAndRarity(npcIndex, npcRarity)
+
+	-- Tránh duplicate card
+	if uuidToCardMap[npcUUID] then
+		return
+	end
+
+	if not npcCardTemplate then
+		warn("NPCCardTemplate không tìm thấy trong EmployeesHolder!")
+		return
+	end
+
+	local newCard = npcCardTemplate:Clone()
+	newCard.Name = npcUUID
+	newCard.Visible = true
+
+	-- Điền thông tin NPC vào thẻ (Tuỳ chỉnh theo tên Label trong Template của bạn)
+	local nameLabel = newCard:FindFirstChild("Name")
+	--local npcImage = newCard:FindFirstChild("ItemImage")
+	-- local levelLabel = newCard:FindFirstChild("LevelLabel")
+	-- local powerLabel = newCard:FindFirstChild("PowerLabel")
+	-- local rarityLabel = newCard:FindFirstChild("RarityLabel")
+
+	if nameLabel then
+		nameLabel.Text = npcRecord.Index or "??"
+	end
+	-- if levelLabel then levelLabel.Text = "Lv." .. (npcRecord.Level or 1) end
+	-- if powerLabel then powerLabel.Text = "Power: " .. (npcRecord.Power or 0) end
+	-- if rarityLabel then rarityLabel.Text = npcRecord.Rarity or "Common" end
+
+	newCard.Parent = employeesHolder
+
+	-- Lưu vào map để có thể xóa sau này
+	uuidToCardMap[npcUUID] = newCard
+end
+
+-- Xóa thẻ NPC khỏi EmployeesHolder khi NPC bị bán/xóa
+local function RemoveNPCCard(npcUUID: string)
+	local card = uuidToCardMap[npcUUID]
+	if card then
+		card:Destroy()
+		uuidToCardMap[npcUUID] = nil
 	end
 end
 
@@ -221,15 +274,31 @@ end)
 RS.Remotes.Inventory.GetInventory.OnClientEvent:Connect(function(action: string, ...)
 	if action == "LoadAll" then
 		--First called when join the game, called in DataInit
-		local ownedSetups = ...
+		local ownedSetups, ownedNPCs = ...
 		for setupIndex, quantity in pairs(ownedSetups) do
 			if setupIndex then
 				InventoryController.UpdateItemUI(setupIndex, quantity)
 			end
 		end
+
+		for npcUUID, npcRecord in pairs(ownedNPCs) do
+			if npcUUID then
+				AddNPCCard(npcUUID, npcRecord)
+			end
+		end
 	elseif action == "UpdateSetup" then
 		local setupIndex, newQuantity = ...
 		InventoryController.UpdateItemUI(setupIndex, newQuantity)
+	elseif action == "AddNPC" then
+		-- Server gửi về khi mua NPC mới thành công
+		-- InventoryService.AddNPC sẽ FireClient(player, "AddNPC", npcUUID, npcBaseRecord)
+		local npcUUID, npcRecord = ...
+		AddNPCCard(npcUUID, npcRecord)
+	elseif action == "RemoveNPC" then
+		-- Server gửi về khi NPC bị xóa khỏi kho
+		-- InventoryService.RemoveNPC sẽ FireClient(player, "RemoveNPC", npcUUID)
+		local npcUUID = ...
+		RemoveNPCCard(npcUUID)
 	end
 end)
 

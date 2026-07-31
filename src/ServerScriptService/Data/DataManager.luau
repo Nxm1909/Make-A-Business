@@ -71,6 +71,48 @@ function DataManager.RemoveSetup(player: Player, itemIndex: string, amount: numb
 	end
 end
 
+function DataManager.AddNPCRecord(player: Player, npcUUID: string, npcRecord)
+	local playerProfile = DataManager.Profiles[player]
+	if not playerProfile then
+		return
+	end
+
+	if playerProfile.Data.NPCRecords[npcUUID] then
+		warn("Some how this id is existed pls rejoin")
+		return
+	end
+
+	playerProfile.Data.NPCRecords[npcUUID] = npcRecord
+end
+
+function DataManager.GetNPCRecord(player: Player, npcUUID: string)
+	local playerProfile = DataManager.Profiles[player]
+	if not playerProfile then
+		return
+	end
+
+	local npcRecord = playerProfile.Data.NPCRecords[npcUUID]
+	if not npcRecord then
+		return nil
+	end
+
+	return npcRecord
+end
+
+function DataManager.RemoveNPCRecord(player: Player, npcUUID: string)
+	local playerProfile = DataManager.Profiles[player]
+	if not playerProfile then
+		return
+	end
+
+	local npcRecord = DataManager.GetNPCRecord(player, npcUUID)
+	if not npcRecord then
+		return
+	end
+
+	playerProfile.Data.NPCRecords[npcUUID] = nil
+end
+
 function DataManager.UpdateSlot(player: Player, slotNumber: number, setupIndex: string)
 	local playerProfile = DataManager.Profiles[player]
 	if not playerProfile then

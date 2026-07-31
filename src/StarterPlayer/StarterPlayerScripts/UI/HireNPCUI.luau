@@ -12,8 +12,9 @@ local HireUI = PlayerGUI:WaitForChild("HireUI")
 local HireNPCUI = {}
 
 --METHODS--
-function HireNPCUI.HandleYesButton()
-	print("Player pressed yes")
+function HireNPCUI.HandleYesButton(npcModel: Model)
+	RS.Remotes.HireNPC.RequestConfirmHire:FireServer(npcModel)
+	HireUI.Enabled = false
 end
 
 function HireNPCUI.HandleNoButton()
@@ -22,7 +23,7 @@ function HireNPCUI.HandleNoButton()
 	end
 end
 
-function HireNPCUI.Main(NPCData)
+function HireNPCUI.Main(NPCData, NPCModel)
 	if HireUI then
 		--SYNC RECEIVED NPC DATA TO HIREUI--
 		HireUI.Enabled = true
@@ -32,14 +33,18 @@ function HireNPCUI.Main(NPCData)
 	local yesButton = containerFrame:WaitForChild("YesButton")
 	local noButton = containerFrame:WaitForChild("NoButton")
 
-	yesButton.MouseButton1Click:Connect(HireNPCUI.HandleYesButton)
+	yesButton.MouseButton1Click:Connect(function()
+		HireNPCUI.HandleYesButton(NPCModel)
+	end)
 	noButton.MouseButton1Click:Connect(HireNPCUI.HandleNoButton)
 
 	local detailFrame = containerFrame:WaitForChild("Details")
 	local powerText = detailFrame:WaitForChild("PowerText")
 	local cooldownText = detailFrame:WaitForChild("CooldownText")
+	local npcCost = detailFrame:WaitForChild("Cost")
 	powerText.Text = NPCData.Power
 	cooldownText.Text = NPCData.Cooldown
+	npcCost.Text = NPCData.Cost
 end
 
 --GET EVENTS--

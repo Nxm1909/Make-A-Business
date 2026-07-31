@@ -28,37 +28,36 @@ DataManager.Template = Template
 local function InitializeData(player: Player, profile: typeof(ProfileStore:StartSessionAsync()))
 	local leaderstats = Instance.new("Folder", player)
 	leaderstats.Name = "leaderstats"
-	
+
 	local cash = Instance.new("IntValue", leaderstats)
 	cash.Name = "Cash"
 	cash.Value = profile.Data.Cash
-	
+
 	local SlotsOwned = Instance.new("IntValue", leaderstats)
 	SlotsOwned.Name = "SlotsOwned"
 	SlotsOwned.Value = profile.Data.SlotsOwned
-	
+
 	--Initialize player's inventory
-	RS.Remotes.Inventory.GetInventory:FireClient(player, "LoadAll", profile.Data.OwnedSetups)
+	RS.Remotes.Inventory.GetInventory:FireClient(player, "LoadAll", profile.Data.OwnedSetups, profile.Data.NPCRecords)
 end
 
 local function PlayerAdded(player: Player)
-	
 	local profile = PlayerStore:StartSessionAsync("Player_" .. player.UserId, {
 		Cancel = function()
 			return player.Parent ~= Players
 		end,
 	})
-	
+
 	if profile ~= nil then
 		profile:AddUserId(player.UserId)
 		profile:Reconcile()
-		
+
 		--Handle Session locking
 		profile.OnSessionEnd:Connect(function()
 			DataManager.Profiles[player] = nil
 			player:Kick("Profile session end - please rejoin!")
 		end)
-		
+
 		if player.Parent == Players then
 			DataManager.Profiles[player] = profile
 			InitializeData(player, profile)
@@ -69,7 +68,6 @@ local function PlayerAdded(player: Player)
 	else
 		player:Kick("Data error occurred. Please Rejoin!.")
 	end
-	
 end
 
 --early joiners
@@ -81,7 +79,9 @@ Players.PlayerAdded:Connect(PlayerAdded)
 
 Players.PlayerRemoving:Connect(function(player)
 	local profile = DataManager.Profiles[player]
-	if not profile then return end --Somehow the session is ended above
+	if not profile then
+		return
+	end --Somehow the session is ended above
 	profile:EndSession()
 	DataManager[player] = nil
 end)
