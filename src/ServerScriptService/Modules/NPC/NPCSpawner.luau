@@ -7,7 +7,7 @@ local RS = game:GetService("ReplicatedStorage")
 local NPCRoutes = require(ServerStorage.Data.NPCRoutes)
 
 --DATA--
-local NPCData = require(ServerStorage.Data.NPCData)
+local NPCData = require(RS.Shared.Data.NPCData)
 local NPCRoutes = require(ServerStorage.Data.NPCRoutes)
 local NPCClass = require(ServerScriptService.Classes.NPC)
 

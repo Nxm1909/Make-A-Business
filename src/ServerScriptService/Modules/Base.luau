@@ -13,6 +13,9 @@ local TableSpawner = require(ServerScriptService.Modules.TableSpawner)
 --Objects Data
 local SetupData = require(RS.Shared.Data.SetupData)
 
+--Utils
+local npcDataUtil = require(RS.Shared.Utils.NPCUtils)
+
 local BasesFolder = workspace.Base
 
 type BaseData = { [number]: Model }
@@ -52,6 +55,31 @@ function Base.GetBaseFromPlayer(player: Player)
 	return Base.Bases[player.UserId]
 end
 
+local function LoadExistedEmployeeAtSetup(player: Player, slotNum: number, setupModel: Model)
+	local playerData = DataManager.GetData(player)
+	-- Xử lý key số hoặc chữ từ DataStore
+	local slotData = playerData.Slots[tostring(slotNum)] or playerData.Slots[slotNum]
+	
+	if not slotData then return end
+
+	local employeeUUID = slotData.Employee
+	if not employeeUUID or employeeUUID == "" then
+		return
+	end
+	print(employeeUUID)
+	local employeeRecord = DataManager.GetNPCRecord(player, employeeUUID)
+	if not employeeRecord then
+		warn("Can't get employeeRecord")
+		return
+	end
+	local employeeBaseData = npcDataUtil.GetDataByIndexAndRarity(employeeRecord.Index, employeeRecord.Rarity)
+	local employeeModel = ServerStorage.Models.NPC:FindFirstChild(employeeBaseData.Model):Clone()
+
+	local NPCPivot = setupModel:FindFirstChild("NPCPivot")
+	employeeModel.Parent = NPCPivot
+	employeeModel:PivotTo(NPCPivot.CFrame)
+end
+
 function Base.LoadExistedTables(player: Player) --This get called in DataInit
 	local playerBase = Base.Bases[player.UserId]
 	if not playerBase then
@@ -78,7 +106,12 @@ function Base.LoadExistedTables(player: Player) --This get called in DataInit
 	local slotHolder = playerBase:FindFirstChild("Slots")
 
 	for i = 1, slotsOwned do
-		local setupToSpawn = slotsData[i]
+		-- Xử lý key số hoặc chữ
+		local setupToSpawn = slotsData[tostring(i)] or slotsData[i]
+		if not setupToSpawn or not setupToSpawn.Setup then
+			continue
+		end
+		
 		local setupName = SetupData[setupToSpawn.Setup].Name
 		local setupModel = ServerStorage.Models.Setups:FindFirstChild(setupName)
 		if not setupModel then
@@ -92,7 +125,8 @@ function Base.LoadExistedTables(player: Player) --This get called in DataInit
 			if part:IsA("Part") and part:GetAttribute("Slot") then
 				local slotOrder = part:GetAttribute("Slot")
 				if tonumber(slotOrder) == i then
-					TableSpawner.SpawnTable(part, clonedSetup, playerBase, false)
+					local spawnedSetup = TableSpawner.SpawnTable(part, clonedSetup, playerBase, false)
+					LoadExistedEmployeeAtSetup(player, i, spawnedSetup)
 					part:SetAttribute("IsOccupied", true)
 				end
 			end
@@ -128,6 +162,40 @@ function Base.ReplaceSetupAtSlot(player: Player, slotNum: number, newSetupName: 
 			end
 
 			TableSpawner.SpawnTable(spawnLocation, newSetupModel, playerBase, true)
+		end
+	end
+end
+
+function Base.ReplaceEmployeeAtSlot(player: Player, slotNum: number, npcModelName: string)
+	local playerBase = Base.Bases[player.UserId]
+	if not playerBase then
+		warn("Cant find player's Base")
+		return
+	end
+
+	local npcModel = ServerStorage.Models.NPC:FindFirstChild(npcModelName):Clone()
+	if not npcModel then
+		warn("Cant't find the NPC model")
+		return
+	end
+
+	--Delete current employee
+	local setupFolder = playerBase.Tables
+	local slotFolder = playerBase.Slots
+	for _, setupModel in setupFolder:GetChildren() do
+		if setupModel:GetAttribute("SlotNumber") == slotNum then
+			setupModel.NPCPivot:ClearAllChildren()
+
+			--Spawn the new employee
+			local spawnLocation = setupModel.NPCPivot
+			if not spawnLocation then
+				warn("Sum thing won with spawn location")
+				return
+			end
+
+			--TODO: Hien tai thi chi set thang employee vao lam child cua npc pivot, tuong lai cai tien gi do cung duoc
+			npcModel.Parent = spawnLocation
+			npcModel:PivotTo(spawnLocation.CFrame)
 		end
 	end
 end

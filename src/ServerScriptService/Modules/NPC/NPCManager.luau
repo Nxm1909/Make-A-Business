@@ -18,6 +18,8 @@ NPCManager.Config = {
 }
 
 NPCManager.ActiveNPCs = {}
+--Array lưu object dưới model--
+NPCManager.ModelToObjectMap = {}
 
 --CONDITIONS--
 function NPCManager.ShouldSpawn()
@@ -31,6 +33,8 @@ end
 --METHODS--
 function NPCManager.RegisterNPCToTable(npcObject: NPC)
 	table.insert(NPCManager.ActiveNPCs, npcObject)
+
+	NPCManager.ModelToObjectMap[npcObject.Model] = npcObject
 	local npcModel = npcObject.Model
 
 	npcModel.Destroying:Connect(function()
@@ -67,6 +71,10 @@ function NPCManager.SpawnLoop()
 		end
 		task.wait(1) -- Mỗi giây check 1 lần xem có cần spawn thêm không
 	end
+end
+
+function NPCManager.GetObjectByModel(npcModel: Model): NPC?
+	return NPCManager.ModelToObjectMap[npcModel]
 end
 
 task.spawn(function()

@@ -50,11 +50,10 @@ function TableSpawner.SpawnTable(spawnLocation: Part, tableModel: Model, baseMod
 	-- 1. Tính toán đích đến cuối cùng
 	local targetCFrame = spawnLocation.CFrame * CFrame.Angles(0, math.rad(-90), 0)
 
-	-- Nếu bạn truyền playEffect = false (Ví dụ lúc load Base cũ khi vừa vào game)
 	if playEffect == false then
 		tableModel:PivotTo(targetCFrame)
 		tableModel.Parent = tableHolder
-		return -- Dừng lại ở đây, không chạy hiệu ứng rơi nữa
+		return tableModel -- TRẢ VỀ tableModel thay vì return không
 	end
 
 	-- ==========================================
@@ -91,6 +90,8 @@ function TableSpawner.SpawnTable(spawnLocation: Part, tableModel: Model, baseMod
 		connection:Disconnect()
 		cframeValue:Destroy()
 	end)
+
+	return tableModel
 end
 
 return TableSpawner

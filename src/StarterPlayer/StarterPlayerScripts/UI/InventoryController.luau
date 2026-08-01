@@ -2,19 +2,42 @@
 local RS = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
+local TweenService = game:GetService("TweenService")
+
+--Utils
+local npcDataUtil = require(RS.Shared.Utils.NPCUtils)
 
 --Objects data
 local setupData = require(RS.Shared.Data.SetupData)
+local npcData = require(RS.Shared.Data.NPCData)
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 local inventoryUI = playerGui:WaitForChild("Inventory")
-local holderFrame = inventoryUI.Main:WaitForChild("HolderFrame")
-local containerFrame = holderFrame:WaitForChild("ContainerFrame")
-local itemHolder = containerFrame.ItemHolder
-local templateItem = itemHolder:FindFirstChild("ItemTemplate")
+local containerFrame = inventoryUI.Main:WaitForChild("HolderFrame").ContainerFrame
+local mainInventory = containerFrame:WaitForChild("MainInventory")
+local setupDetailFrame = containerFrame:WaitForChild("SetupDetailFrame")
+local npcDetailFrame = containerFrame:WaitForChild("NPCDetailFrame")
+local setupsHolder = mainInventory.SetupsHolder
+local employeesHolder = mainInventory.EmployeesHolder
+local templateItem = setupsHolder:FindFirstChild("ItemTemplate")
+local npcCardTemplate = employeesHolder:FindFirstChild("NPCCardTemplate")
+
+-- Ánh xạ UUID -> Card UI (để xóa card khi NPC bị xóa khỏi kho)
+local uuidToCardMap: { [string]: GuiObject } = {}
+
+--VARIBALES--
+local LAYOUT_POSITIONS = {
+	MAIN_CENTER = UDim2.new(0.05, 0, 0, 0),
+	DETAIL_FRAME_SHIFTED = UDim2.new(0.89, 0, 0.231, 0),
+	DETAIL_FRAME = UDim2.new(0.769, 0, 0.231, 0),
+}
+
+local currentSelectedItemIndex: string? = nil
 
 --UTILS--
+local NPCDataUtil = require(RS.Shared.Utils.NPCUtils)
+
 local function changeTabButtonUI(button: ImageButton, activeState: boolean)
 	local activeID = button:GetAttribute("ActiveID")
 	local inActiveID = button:GetAttribute("InActiveID")
@@ -41,20 +64,41 @@ function InventoryController.OpenInventory()
 	end)
 end
 
+local function SetUILayoutState(isDetailOpen: boolean, itemType: string?)
+	local tweenInfo = TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+
+	if itemType then
+		-- Chỉ tác động đến frame của đúng loại đang chọn
+		local detailFrame = (itemType == "Setup") and setupDetailFrame or npcDetailFrame
+		local targetPos = isDetailOpen and LAYOUT_POSITIONS.DETAIL_FRAME_SHIFTED or LAYOUT_POSITIONS.DETAIL_FRAME
+		TweenService:Create(detailFrame, tweenInfo, { Position = targetPos }):Play()
+		detailFrame.Visible = isDetailOpen
+	else
+		-- Đóng tất cả (khi bấm nút Close Inventory)
+		setupDetailFrame.Visible = false
+		npcDetailFrame.Visible = false
+		setupDetailFrame.Position = LAYOUT_POSITIONS.DETAIL_FRAME
+		npcDetailFrame.Position = LAYOUT_POSITIONS.DETAIL_FRAME
+	end
+end
+
 function InventoryController.CloseInventory()
 	local openButton = inventoryUI.Main:WaitForChild("btn_open")
 	local holderFrame = inventoryUI.Main.HolderFrame
-	local closeButton = containerFrame.CloseButton
+	local closeButton = mainInventory.CloseButton
 
 	closeButton.MouseButton1Click:Connect(function()
 		holderFrame.Visible = false
 		openButton.Visible = true
+		--Close detailFrame va reset currentselectedItem
+		SetUILayoutState(false, nil)
+		currentSelectedItemIndex = nil
 	end)
 end
 
-function InventoryController.HandleTabButtonSelected()
-	local setupsTabButton = containerFrame.SetupsButton
-	local employeesButton = containerFrame.EmployeesButton
+local function HandleTabButtonSelected()
+	local setupsTabButton = mainInventory.SetupsButton
+	local employeesButton = mainInventory.EmployeesButton
 
 	--SET SETUPS BUTTON AS DEFAULT--
 	changeTabButtonUI(setupsTabButton, true)
@@ -63,17 +107,104 @@ function InventoryController.HandleTabButtonSelected()
 		changeTabButtonUI(setupsTabButton, true)
 		--turn off employee tab button--
 		changeTabButtonUI(employeesButton, false)
+		--Show the setups--
+		setupsHolder.Visible = true
+		employeesHolder.Visible = false
+		--Close detailFrame va reset currentselectedItem
+		SetUILayoutState(false, nil)
+		currentSelectedItemIndex = nil
 	end)
 
 	employeesButton.Activated:Connect(function()
 		changeTabButtonUI(employeesButton, true)
 		--turn off setups tab button--
 		changeTabButtonUI(setupsTabButton, false)
+		--Show the employees--
+		setupsHolder.Visible = false
+		employeesHolder.Visible = true
+		--Close detailFrame va reset currentselectedItem
+		SetUILayoutState(false, nil)
+		currentSelectedItemIndex = nil
 	end)
 end
 
-function InventoryController.UpdateItemUI(itemIndex: string, quantity: number) --Index trong setupData
-	local existingItem = itemHolder:FindFirstChild(itemIndex)
+local function UpdateDetailPanelContent(itemIndex: string, itemValue, itemType: string)
+	--Tu dong lay itemData tu itemIndex
+	if itemType == "Setup" then
+		local itemInfo = itemValue
+		if not itemInfo then
+			return
+		end
+
+		setupDetailFrame.CashFrame.CashMultiply.Text = "x" .. (itemInfo.MoneyMultiply or 1)
+		setupDetailFrame.CooldownFrame.Cooldown.Text = "-" .. (itemInfo.CooldownReduciton or 0) .. "%"
+		setupDetailFrame.ImageFrame.ItemImage.Image = itemInfo.Image
+		setupDetailFrame.ItemName.Text = itemInfo.Name
+
+		-- Dùng :Once để tránh event bị gán lặp nhiều lần khi đổi item được chọn
+		setupDetailFrame.PlaceButton.MouseButton1Click:Once(function()
+			local target = InventoryController.ReplacedTarget
+			if target ~= nil then
+				RS.Remotes.Inventory.ReplaceSetup:FireServer(target.SlotNumber, itemIndex) --Slot number and the new setup for replacing
+				--Close inventory
+				local openButton = inventoryUI.Main.btn_open
+				local holderFrame = inventoryUI.Main.HolderFrame
+
+				openButton.Visible = true
+				holderFrame.Visible = false
+
+				InventoryController.ReplacedTarget = nil
+				--Close detailFrame va reset currentselectedItem
+				SetUILayoutState(false, nil)
+				currentSelectedItemIndex = nil
+			end
+		end)
+	elseif itemType == "NPC" then
+		local npcRecord = itemValue
+		local npcBaseData = npcDataUtil.GetDataByIndexAndRarity(npcRecord.Index, npcRecord.Rarity)
+
+		npcDetailFrame.CashFrame.Power.Text = (npcRecord.Power or 1)
+		npcDetailFrame.CooldownFrame.Cooldown.Text = (npcRecord.Cooldown or 0) .. "%"
+		npcDetailFrame.ImageFrame.ItemImage.Image = npcBaseData.Image
+		npcDetailFrame.ItemName.Text = npcBaseData.Model
+
+		npcDetailFrame.PlaceButton.MouseButton1Click:Once(function()
+			local target = InventoryController.ReplacedTarget
+			if target ~= nil then
+				--Voi npc thi itemIndex la uuid
+				RS.Remotes.Inventory.ReplaceEmployee:FireServer(target.SlotNumber, itemIndex) --Slot number and the new employee for replacing
+				--Close inventory
+				local openButton = inventoryUI.Main.btn_open
+				local holderFrame = inventoryUI.Main.HolderFrame
+
+				openButton.Visible = true
+				holderFrame.Visible = false
+
+				InventoryController.ReplacedTarget = nil
+				--Close detailFrame va reset currentselectedItem
+				SetUILayoutState(false, nil)
+				currentSelectedItemIndex = nil
+			end
+		end)
+	end
+end
+
+local function OnItemSelected(itemIndex: string, itemValue, itemType: string)
+	--Case1: player click the already selected item -> close detailPanel, reset variable
+	if currentSelectedItemIndex == itemIndex then
+		SetUILayoutState(false, itemType)
+		currentSelectedItemIndex = nil
+		return
+	end
+
+	--Case2: Player click on the item is not selected yet -> open detailPane, set variable
+	currentSelectedItemIndex = itemIndex
+	UpdateDetailPanelContent(itemIndex, itemValue, itemType)
+	SetUILayoutState(true, itemType)
+end
+
+function InventoryController.AddsetupCard(itemIndex: string, quantity: number) --Index trong setupData
+	local existingItem = setupsHolder:FindFirstChild(itemIndex)
 
 	-- Nếu quantity <= 0, xóa item khỏi UI
 	if quantity <= 0 then
@@ -93,45 +224,100 @@ function InventoryController.UpdateItemUI(itemIndex: string, quantity: number) -
 	else
 		local newItem = templateItem:Clone() --This new item is a text button--
 		newItem.Name = itemIndex
-		newItem.Parent = itemHolder
+		newItem.Parent = setupsHolder
 		newItem.Visible = true
 
 		local quantityLabel = newItem:FindFirstChild("Quantity")
+		local itemName = newItem:FindFirstChild("Name")
 		local itemImage = newItem:FindFirstChild("ItemImage")
 
 		if quantityLabel and itemImage then
 			quantityLabel.Text = "x" .. quantity
 			itemImage.Image = setupData[itemIndex].Image
+			itemName.Text = setupData[itemIndex].Name
 		end
 
 		newItem.MouseButton1Click:Connect(function()
-			local target = InventoryController.ReplacedTarget
-			if target ~= nil then
-				RS.Remotes.Inventory.ReplaceSetup:FireServer(target.SlotNumber, target.OldSetupName, itemIndex)
-				--Close inventory
-				local openButton = inventoryUI.Main.btn_open
-				local holderFrame = inventoryUI.Main.HolderFrame
-
-				openButton.Visible = true
-				holderFrame.Visible = false
-
-				InventoryController.ReplacedTarget = nil
-			end
+			OnItemSelected(itemIndex, setupData[itemIndex], "Setup")
 		end)
 	end
 end
 
+-- Thêm thẻ NPC mới vào EmployeesHolder khi mua NPC thành công
+local function AddNPCCard(npcUUID: string, npcRecord)
+	local npcIndex = npcRecord.Index --Gio thanh so nguyen nen ko co tac dung may
+	local npcRarity = npcRecord.Rarity
+	local npcBaseData = NPCDataUtil.GetDataByIndexAndRarity(npcIndex, npcRarity)
+
+	-- Tránh duplicate card
+	if uuidToCardMap[npcUUID] then
+		return
+	end
+
+	if not npcCardTemplate then
+		warn("NPCCardTemplate không tìm thấy trong EmployeesHolder!")
+		return
+	end
+
+	local newCard = npcCardTemplate:Clone()
+	newCard.Name = npcUUID --Name of the model
+	newCard.Visible = true
+
+	-- Điền thông tin NPC vào thẻ (Tuỳ chỉnh theo tên Label trong Template của bạn)
+	local nameLabel = newCard:FindFirstChild("Name")
+	local npcImage = newCard:FindFirstChild("ItemImage")
+	local backgroundImage = newCard:FindFirstChild("Background")
+	-- local levelLabel = newCard:FindFirstChild("LevelLabel")
+	-- local powerLabel = newCard:FindFirstChild("PowerLabel")
+	-- local rarityLabel = newCard:FindFirstChild("RarityLabel")
+
+	if nameLabel then
+		nameLabel.Text = npcBaseData.Model or "??"
+	end
+
+	if npcImage then
+		npcImage.Image = npcBaseData.Image
+	end
+
+	if backgroundImage then
+		local rarityBackgroundID = backgroundImage:GetAttribute(npcRarity)
+		if rarityBackgroundID then
+			backgroundImage.Image = rarityBackgroundID
+		end
+	end
+	-- if levelLabel then levelLabel.Text = "Lv." .. (npcRecord.Level or 1) end
+	-- if powerLabel then powerLabel.Text = "Power: " .. (npcRecord.Power or 0) end
+	-- if rarityLabel then rarityLabel.Text = npcRecord.Rarity or "Common" end
+
+	newCard.Parent = employeesHolder
+
+	-- Lưu vào map để có thể xóa sau này
+	uuidToCardMap[npcUUID] = newCard
+
+	newCard.MouseButton1Click:Connect(function()
+		OnItemSelected(npcUUID, npcRecord, "NPC")
+	end)
+end
+
+-- Xóa thẻ NPC khỏi EmployeesHolder khi NPC bị bán/xóa
+local function RemoveNPCCard(npcUUID: string)
+	local card = uuidToCardMap[npcUUID]
+	if card then
+		card:Destroy()
+		uuidToCardMap[npcUUID] = nil
+	end
+end
+--ReplaceService TODO: chuyen handle prompt nay ve dung vi tri cua nos
 ProximityPromptService.PromptTriggered:Connect(function(triggeredPrompt: ProximityPrompt, playerTriggered: Player)
 	if triggeredPrompt.Name == "ReplacePrompt" then
 		local setupModel = triggeredPrompt.Parent
 
 		local slotNumber = setupModel:GetAttribute("SlotNumber")
 		local oldSetupName = setupModel:GetAttribute("SetupName")
-
+		--Lay them npc tai slot roi cho vao trong replacedTarget
 		if slotNumber and oldSetupName then
 			InventoryController.ReplacedTarget = {
 				SlotNumber = slotNumber,
-				OldSetupName = oldSetupName,
 			}
 		end
 
@@ -144,15 +330,47 @@ end)
 RS.Remotes.Inventory.GetInventory.OnClientEvent:Connect(function(action: string, ...)
 	if action == "LoadAll" then
 		--First called when join the game, called in DataInit
-		local ownedSetups = ...
-		for setupIndex, quantity in pairs(ownedSetups) do
-			if setupIndex then
-				InventoryController.UpdateItemUI(setupIndex, quantity)
+		local ownedSetups, ownedNPCs = ...
+		if ownedSetups then
+			for setupIndex, quantity in pairs(ownedSetups) do
+				if setupIndex then
+					InventoryController.AddsetupCard(setupIndex, quantity)
+				end
+			end
+		end
+
+		if ownedNPCs then
+			for npcUUID, npcRecord in pairs(ownedNPCs) do
+				if npcUUID and npcRecord.EquippedSlot == nil then
+					AddNPCCard(npcUUID, npcRecord)
+				end
 			end
 		end
 	elseif action == "UpdateSetup" then
 		local setupIndex, newQuantity = ...
-		InventoryController.UpdateItemUI(setupIndex, newQuantity)
+		InventoryController.AddsetupCard(setupIndex, newQuantity)
+	elseif action == "AddNPC" then
+		-- Server gửi về khi mua NPC mới thành công
+		-- InventoryService.AddNPC sẽ FireClient(player, "AddNPC", npcUUID, npcBaseRecord)
+		local npcUUID, npcRecord = ...
+		AddNPCCard(npcUUID, npcRecord)
+	elseif action == "RemoveNPC" then
+		-- Server gửi về khi NPC bị xóa khỏi kho
+		-- InventoryService.RemoveNPC sẽ FireClient(player, "RemoveNPC", npcUUID)
+		local npcUUID = ...
+		RemoveNPCCard(npcUUID)
+	elseif action == "SwapNPC" then
+		local oldUUID, oldRecord, newUUID = ...
+
+		--Them card cua NPC cu vao
+		if oldUUID and oldRecord then
+			AddNPCCard(oldUUID, oldRecord)
+		end
+
+		--Xoa card cua npc cu di
+		if newUUID then
+			RemoveNPCCard(newUUID)
+		end
 	end
 end)
 
@@ -164,7 +382,7 @@ task.spawn(function()
 
 	InventoryController.OpenInventory()
 	InventoryController.CloseInventory()
-	InventoryController.HandleTabButtonSelected()
+	HandleTabButtonSelected()
 end)
 
 return InventoryController
