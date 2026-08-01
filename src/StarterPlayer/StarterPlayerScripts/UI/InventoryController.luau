@@ -4,6 +4,9 @@ local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local TweenService = game:GetService("TweenService")
 
+--Utils
+local npcDataUtil = require(RS.Shared.Utils.NPCUtils)
+
 --Objects data
 local setupData = require(RS.Shared.Data.SetupData)
 local npcData = require(RS.Shared.Data.NPCData)
@@ -142,7 +145,7 @@ local function UpdateDetailPanelContent(itemIndex: string, itemValue, itemType: 
 		setupDetailFrame.PlaceButton.MouseButton1Click:Once(function()
 			local target = InventoryController.ReplacedTarget
 			if target ~= nil then
-				RS.Remotes.Inventory.ReplaceSetup:FireServer(target.SlotNumber, target.OldSetupName, itemIndex)
+				RS.Remotes.Inventory.ReplaceSetup:FireServer(target.SlotNumber, itemIndex) --Slot number and the new setup for replacing
 				--Close inventory
 				local openButton = inventoryUI.Main.btn_open
 				local holderFrame = inventoryUI.Main.HolderFrame
@@ -151,15 +154,38 @@ local function UpdateDetailPanelContent(itemIndex: string, itemValue, itemType: 
 				holderFrame.Visible = false
 
 				InventoryController.ReplacedTarget = nil
+				--Close detailFrame va reset currentselectedItem
+				SetUILayoutState(false, nil)
+				currentSelectedItemIndex = nil
 			end
 		end)
 	elseif itemType == "NPC" then
 		local npcRecord = itemValue
+		local npcBaseData = npcDataUtil.GetDataByIndexAndRarity(npcRecord.Index, npcRecord.Rarity)
 
 		npcDetailFrame.CashFrame.Power.Text = (npcRecord.Power or 1)
 		npcDetailFrame.CooldownFrame.Cooldown.Text = (npcRecord.Cooldown or 0) .. "%"
-		-- npcDetailFrame.ImageFrame.ItemImage.Image = itemInfo.Image
-		npcDetailFrame.ItemName.Text = itemIndex --TODO: actual name
+		npcDetailFrame.ImageFrame.ItemImage.Image = npcBaseData.Image
+		npcDetailFrame.ItemName.Text = npcBaseData.Model
+
+		npcDetailFrame.PlaceButton.MouseButton1Click:Once(function()
+			local target = InventoryController.ReplacedTarget
+			if target ~= nil then
+				--Voi npc thi itemIndex la uuid
+				RS.Remotes.Inventory.ReplaceEmployee:FireServer(target.SlotNumber, itemIndex) --Slot number and the new employee for replacing
+				--Close inventory
+				local openButton = inventoryUI.Main.btn_open
+				local holderFrame = inventoryUI.Main.HolderFrame
+
+				openButton.Visible = true
+				holderFrame.Visible = false
+
+				InventoryController.ReplacedTarget = nil
+				--Close detailFrame va reset currentselectedItem
+				SetUILayoutState(false, nil)
+				currentSelectedItemIndex = nil
+			end
+		end)
 	end
 end
 
@@ -177,7 +203,7 @@ local function OnItemSelected(itemIndex: string, itemValue, itemType: string)
 	SetUILayoutState(true, itemType)
 end
 
-function InventoryController.UpdateItemUI(itemIndex: string, quantity: number) --Index trong setupData
+function InventoryController.AddsetupCard(itemIndex: string, quantity: number) --Index trong setupData
 	local existingItem = setupsHolder:FindFirstChild(itemIndex)
 
 	-- Nếu quantity <= 0, xóa item khỏi UI
@@ -219,7 +245,7 @@ end
 
 -- Thêm thẻ NPC mới vào EmployeesHolder khi mua NPC thành công
 local function AddNPCCard(npcUUID: string, npcRecord)
-	local npcIndex = npcRecord.Index
+	local npcIndex = npcRecord.Index --Gio thanh so nguyen nen ko co tac dung may
 	local npcRarity = npcRecord.Rarity
 	local npcBaseData = NPCDataUtil.GetDataByIndexAndRarity(npcIndex, npcRarity)
 
@@ -234,18 +260,30 @@ local function AddNPCCard(npcUUID: string, npcRecord)
 	end
 
 	local newCard = npcCardTemplate:Clone()
-	newCard.Name = npcUUID
+	newCard.Name = npcUUID --Name of the model
 	newCard.Visible = true
 
 	-- Điền thông tin NPC vào thẻ (Tuỳ chỉnh theo tên Label trong Template của bạn)
 	local nameLabel = newCard:FindFirstChild("Name")
-	--local npcImage = newCard:FindFirstChild("ItemImage")
+	local npcImage = newCard:FindFirstChild("ItemImage")
+	local backgroundImage = newCard:FindFirstChild("Background")
 	-- local levelLabel = newCard:FindFirstChild("LevelLabel")
 	-- local powerLabel = newCard:FindFirstChild("PowerLabel")
 	-- local rarityLabel = newCard:FindFirstChild("RarityLabel")
 
 	if nameLabel then
-		nameLabel.Text = npcRecord.Index or "??"
+		nameLabel.Text = npcBaseData.Model or "??"
+	end
+
+	if npcImage then
+		npcImage.Image = npcBaseData.Image
+	end
+
+	if backgroundImage then
+		local rarityBackgroundID = backgroundImage:GetAttribute(npcRarity)
+		if rarityBackgroundID then
+			backgroundImage.Image = rarityBackgroundID
+		end
 	end
 	-- if levelLabel then levelLabel.Text = "Lv." .. (npcRecord.Level or 1) end
 	-- if powerLabel then powerLabel.Text = "Power: " .. (npcRecord.Power or 0) end
@@ -269,18 +307,17 @@ local function RemoveNPCCard(npcUUID: string)
 		uuidToCardMap[npcUUID] = nil
 	end
 end
-
+--ReplaceService TODO: chuyen handle prompt nay ve dung vi tri cua nos
 ProximityPromptService.PromptTriggered:Connect(function(triggeredPrompt: ProximityPrompt, playerTriggered: Player)
 	if triggeredPrompt.Name == "ReplacePrompt" then
 		local setupModel = triggeredPrompt.Parent
 
 		local slotNumber = setupModel:GetAttribute("SlotNumber")
 		local oldSetupName = setupModel:GetAttribute("SetupName")
-
+		--Lay them npc tai slot roi cho vao trong replacedTarget
 		if slotNumber and oldSetupName then
 			InventoryController.ReplacedTarget = {
 				SlotNumber = slotNumber,
-				OldSetupName = oldSetupName,
 			}
 		end
 
@@ -297,21 +334,21 @@ RS.Remotes.Inventory.GetInventory.OnClientEvent:Connect(function(action: string,
 		if ownedSetups then
 			for setupIndex, quantity in pairs(ownedSetups) do
 				if setupIndex then
-					InventoryController.UpdateItemUI(setupIndex, quantity)
+					InventoryController.AddsetupCard(setupIndex, quantity)
 				end
 			end
 		end
 
 		if ownedNPCs then
 			for npcUUID, npcRecord in pairs(ownedNPCs) do
-				if npcUUID then
+				if npcUUID and npcRecord.EquippedSlot == nil then
 					AddNPCCard(npcUUID, npcRecord)
 				end
 			end
 		end
 	elseif action == "UpdateSetup" then
 		local setupIndex, newQuantity = ...
-		InventoryController.UpdateItemUI(setupIndex, newQuantity)
+		InventoryController.AddsetupCard(setupIndex, newQuantity)
 	elseif action == "AddNPC" then
 		-- Server gửi về khi mua NPC mới thành công
 		-- InventoryService.AddNPC sẽ FireClient(player, "AddNPC", npcUUID, npcBaseRecord)
@@ -322,6 +359,18 @@ RS.Remotes.Inventory.GetInventory.OnClientEvent:Connect(function(action: string,
 		-- InventoryService.RemoveNPC sẽ FireClient(player, "RemoveNPC", npcUUID)
 		local npcUUID = ...
 		RemoveNPCCard(npcUUID)
+	elseif action == "SwapNPC" then
+		local oldUUID, oldRecord, newUUID = ...
+
+		--Them card cua NPC cu vao
+		if oldUUID and oldRecord then
+			AddNPCCard(oldUUID, oldRecord)
+		end
+
+		--Xoa card cua npc cu di
+		if newUUID then
+			RemoveNPCCard(newUUID)
+		end
 	end
 end)
 

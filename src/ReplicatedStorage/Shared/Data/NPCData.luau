@@ -24,6 +24,7 @@ local NPCData = {
 			Power = 20,
 			Cooldown = 1,
 			Cost = 200,
+			Image = "rbxassetid://135613255423296",
 		},
 
 		[2] = {
@@ -33,15 +34,17 @@ local NPCData = {
 			Power = 25,
 			Cooldown = 1,
 			Cost = 250,
+			Image = "rbxassetid://139515005477232",
 		},
 
 		[3] = {
-			Model = "Mr. Toilet",
+			Model = "Mr.Toilet",
 			Rarity = "Common",
 			Chance = 1 / 5,
 			Power = 25,
 			Cooldown = 1,
 			Cost = 350,
+			Image = "rbxassetid://126342273400806",
 		},
 
 		[4] = {
@@ -51,6 +54,7 @@ local NPCData = {
 			Power = 50,
 			Cooldown = 1.2,
 			Cost = 400,
+			Image = "rbxassetid://105201033840360",
 		},
 	},
 }

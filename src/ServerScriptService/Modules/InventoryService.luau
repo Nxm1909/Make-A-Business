@@ -75,6 +75,10 @@ function InventoryService.RemoveNPC(player: Player, npcUUID: string)
 	RS.Remotes.Inventory.GetInventory:FireClient(player, "RemoveNPC", npcUUID)
 end
 
+function InventoryService.HideNPCFromInventory(player: Player, npcUUID: string)
+	RS.Remotes.Inventory.GetInventory:FireClient(player, "RemoveNPC", npcUUID)
+end
+
 --Kiem tra xem player co so huu npc mang ma uuid nay khong
 function InventoryService.HasNPC(player: Player, npcUUID): boolean?
 	--DataManager.GetNPCRecord()
@@ -84,5 +88,25 @@ function InventoryService.HasNPC(player: Player, npcUUID): boolean?
 	end
 
 	return true
+end
+
+function InventoryService.SwapNPC(player: Player, oldUUID: string, newUUID: string, slotNumber: number)
+	local oldRecord = nil
+
+	if oldUUID then
+		oldRecord = DataManager.GetNPCRecord(player, oldUUID)
+		if oldRecord then
+			oldRecord.EquippedSlot = nil
+		end
+	end
+
+	--Gan npc vao trong slot moi
+	local newRecord = DataManager.GetNPCRecord(player, newUUID)
+	if newRecord then
+		newRecord.EquippedSlot = slotNumber
+	end
+
+	--Fire event de cap nhat trong inventory
+	RS.Remotes.Inventory.GetInventory:FireClient(player, "SwapNPC", oldUUID, newUUID, oldRecord)
 end
 return InventoryService

@@ -113,19 +113,35 @@ function DataManager.RemoveNPCRecord(player: Player, npcUUID: string)
 	playerProfile.Data.NPCRecords[npcUUID] = nil
 end
 
-function DataManager.UpdateSlot(player: Player, slotNumber: number, setupIndex: string)
+function DataManager.ChangeNPCEquippedSlot(player: Player, npcUUID: string, slotNum: number)
+	local playerProfile = DataManager.Profiles[player]
+	if not playerProfile then
+		return
+	end
+	playerProfile.Data.NPCRecords[npcUUID].EquippedSlot = slotNum
+end
+
+function DataManager.UpdateSlot(player: Player, slotNumber: number, setupIndex: string?, employeeUUID: string?)
 	local playerProfile = DataManager.Profiles[player]
 	if not playerProfile then
 		return
 	end
 
+	-- Đảm bảo Slot tồn tại trước (không ghi đè dữ liệu cũ)
 	if not playerProfile.Data.Slots[slotNumber] then
-		playerProfile.Data.Slots[tonumber(slotNumber)] = {
-			Setup = setupIndex,
-			Employee = "",
+		playerProfile.Data.Slots[slotNumber] = {
+			Setup = nil,
+			Employee = nil,
 		}
-	else
-		playerProfile.Data.Slots[tonumber(slotNumber)].Setup = setupIndex
+	end
+
+	-- Chỉ cập nhật field nào được truyền vào (không nil)
+	if setupIndex ~= nil then
+		playerProfile.Data.Slots[slotNumber].Setup = setupIndex
+	end
+
+	if employeeUUID ~= nil then
+		playerProfile.Data.Slots[slotNumber].Employee = employeeUUID
 	end
 end
 
@@ -138,6 +154,15 @@ function DataManager.GetData(player: Player)
 	return profile.Data
 end
 
+function DataManager.GetPlayerDataAtSlot(player: Player, slotNumber: number | string)
+	local num = tonumber(slotNumber)
+	local playerData = DataManager.GetData(player)
+	if not playerData then
+		return nil
+	end
+
+	return playerData.Slots[slotNumber]
+end
 function DataManager.GetSetupQuantity(player: Player, setupIndex: string): number
 	local profile = DataManager.Profiles[player]
 	if not profile then
