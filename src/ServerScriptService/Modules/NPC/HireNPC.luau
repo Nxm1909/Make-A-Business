@@ -27,7 +27,6 @@ local function ConfirmHire(player: Player, npcModel: Model)
 	--Them vao trong inventory
 	--TODO: neu npc bi delete ma UI van con thi dong UI luon --
 	if not npcModel or not npcModel.Parent then
-		warn("Npc is not existed, probably despawned")
 		return
 	end
 

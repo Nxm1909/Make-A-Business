@@ -9,6 +9,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 --MODULES
 local DataManager = require(ServerScriptService.Data.DataManager)
 local TableSpawner = require(ServerScriptService.Modules.TableSpawner)
+local MoneyPadManager = require(ServerScriptService.Modules.Manager.MoneyPadManager)
 
 --Objects Data
 local SetupData = require(RS.Shared.Data.SetupData)
@@ -36,6 +37,10 @@ function Base.AddPlayer(player: Player) --Add player to base
 			if child:GetAttribute("Owner") == "" then
 				child:SetAttribute("Owner", player.UserId)
 				Base.Bases[player.UserId] = child
+				
+				-- Gọi hàm detect pad ngay sau khi nhận Base (thêm đối số child)
+				MoneyPadManager.DetectMoneyPadTouched(player, child)
+				
 				BaseEvent:FireClient(player, "Claimed", child)
 				return
 			end
@@ -59,14 +64,16 @@ local function LoadExistedEmployeeAtSetup(player: Player, slotNum: number, setup
 	local playerData = DataManager.GetData(player)
 	-- Xử lý key số hoặc chữ từ DataStore
 	local slotData = playerData.Slots[tostring(slotNum)] or playerData.Slots[slotNum]
-	
-	if not slotData then return end
+
+	if not slotData then
+		return
+	end
 
 	local employeeUUID = slotData.Employee
 	if not employeeUUID or employeeUUID == "" then
 		return
 	end
-	print(employeeUUID)
+
 	local employeeRecord = DataManager.GetNPCRecord(player, employeeUUID)
 	if not employeeRecord then
 		warn("Can't get employeeRecord")
@@ -111,7 +118,7 @@ function Base.LoadExistedTables(player: Player) --This get called in DataInit
 		if not setupToSpawn or not setupToSpawn.Setup then
 			continue
 		end
-		
+
 		local setupName = SetupData[setupToSpawn.Setup].Name
 		local setupModel = ServerStorage.Models.Setups:FindFirstChild(setupName)
 		if not setupModel then

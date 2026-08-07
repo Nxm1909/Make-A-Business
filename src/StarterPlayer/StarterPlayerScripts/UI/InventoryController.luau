@@ -247,8 +247,6 @@ end
 local function AddNPCCard(npcUUID: string, npcRecord)
 	local npcIndex = npcRecord.Index --Gio thanh so nguyen nen ko co tac dung may
 	local npcRarity = npcRecord.Rarity
-	print("NPC UUID" .. npcUUID)
-	print(npcRecord)
 	local npcBaseData = NPCDataUtil.GetDataByIndexAndRarity(npcIndex, npcRarity)
 
 	-- Tránh duplicate card
