@@ -172,6 +172,44 @@ function DataManager.GetSetupQuantity(player: Player, setupIndex: string): numbe
 	return profile.Data.OwnedSetups[setupIndex] or 0
 end
 
+--This get called every time player leaves the game or
+--everytime there is money added into uncollected cash
+function DataManager.SaveLastPlayedTime(player: Player)
+	local profile = DataManager.Profiles[player]
+
+	if not profile then
+		return
+	end
+	profile.Data.LastPlayed = os.time()
+	return
+end
+
+function DataManager.AddUncollectedCash(player: Player, amount: number)
+	local profile = DataManager.Profiles[player]
+
+	if not profile then
+		return
+	end
+	profile.Data.UncollectedCash += amount
+
+	local currentUncollectedCash = profile.Data.UncollectedCash
+	--TODO: fire event de sync voi money pad
+	RS.Remotes.BaseEvents.UpdateMoneyPad:FireClient(player, currentUncollectedCash)
+	return
+end
+
+function DataManager.CollectUncollectedCash(player: Player)
+	local profile = DataManager.Profiles[player]
+
+	if not profile then
+		return
+	end
+
+	DataManager.AddCash(player, profile.Data.UncollectedCash)
+	profile.Data.UncollectedCash = 0
+	return
+end
+
 function DataManager.ResetData(player: Player)
 	local profile = DataManager.Profiles[player]
 

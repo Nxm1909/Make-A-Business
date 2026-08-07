@@ -16,6 +16,12 @@ local npcDataUtil = require(RS.Shared.Utils.NPCUtils)
 local ReplaceService = {}
 
 function ReplaceService.ReplaceSetup(player: Player, slotNum: number, newSetupIndex: string)
+	local playerDataAtSlot = DataManager.GetPlayerDataAtSlot(player, slotNum)
+	if not playerDataAtSlot then
+		return
+	end
+
+	local employeeAtSlot = playerDataAtSlot.Employee
 	--verify
 	local playerData = DataManager.GetData(player)
 	if not playerData then
@@ -44,6 +50,9 @@ function ReplaceService.ReplaceSetup(player: Player, slotNum: number, newSetupIn
 
 	local newSetupName = SetupData[newSetupIndex].Name
 	Base.ReplaceSetupAtSlot(player, slotNum, newSetupName)
+
+	--Khi table moi spawn thi can spawn lai employee o table do luon
+	ReplaceService.ReplaceEmployee(player, slotNum, employeeAtSlot)
 end
 
 function ReplaceService.ReplaceEmployee(player: Player, slotNum: number, newEmployeeUUID: string)

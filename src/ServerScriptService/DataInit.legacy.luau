@@ -9,6 +9,7 @@ local ProfileStore = require(ServerScriptService.Libraries.ProfileStore)
 
 --Modules
 local Base = require(ServerScriptService.Modules.Base)
+local IncomeService = require(ServerScriptService.Modules.Services.IncomeService)
 
 local function GetStoreName()
 	return RunService:IsStudio() and "Test" or "Live"
@@ -36,6 +37,11 @@ local function InitializeData(player: Player, profile: typeof(ProfileStore:Start
 	local SlotsOwned = Instance.new("IntValue", leaderstats)
 	SlotsOwned.Name = "SlotsOwned"
 	SlotsOwned.Value = profile.Data.SlotsOwned
+
+	--Process player's offline money
+	IncomeService.ProcessOfflineIncome(player)
+
+	IncomeService.ProcessOnlineIncome()
 
 	--Initialize player's inventory
 	RS.Remotes.Inventory.GetInventory:FireClient(player, "LoadAll", profile.Data.OwnedSetups, profile.Data.NPCRecords)
@@ -82,6 +88,9 @@ Players.PlayerRemoving:Connect(function(player)
 	if not profile then
 		return
 	end --Somehow the session is ended above
+	--Save last played time
+	DataManager.SaveLastPlayedTime(player)
+
 	profile:EndSession()
 	DataManager[player] = nil
 end)
