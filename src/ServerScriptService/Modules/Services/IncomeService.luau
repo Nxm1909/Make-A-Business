@@ -64,7 +64,7 @@ function IncomeService.ProcessOfflineIncome(player: Player)
 	end
 
 	--Save this money amount to uncollected money
-	DataManager.AddUncollectedCash(player, totalOfflineMoney)
+	DataManager.AddUncollectedCash(player, math.floor(totalOfflineMoney))
 	print("Total offline money generated " .. totalOfflineMoney)
 end
 

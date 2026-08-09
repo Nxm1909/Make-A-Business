@@ -52,7 +52,6 @@ function NPCManager.AttachProximityPrompt(npcObject: NPC)
 	prox.ObjectText = "HireNPC"
 	prox.RequiresLineOfSight = false
 	prox.MaxActivationDistance = 6
-	prox.HoldDuration = 0.5
 	prox.Parent = npcModel:FindFirstChild("HumanoidRootPart") or npcModel
 end
 
