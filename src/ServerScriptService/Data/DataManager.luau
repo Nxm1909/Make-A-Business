@@ -172,6 +172,17 @@ function DataManager.GetSetupQuantity(player: Player, setupIndex: string): numbe
 	return profile.Data.OwnedSetups[setupIndex] or 0
 end
 
+function DataManager.UpdateFloorOwned(player: Player, newValue: number)
+	local playerData = DataManager.GetData(player)
+	if not playerData then
+		return
+	end
+
+	playerData.FloorOwned = newValue
+	player.leaderstats.Floors.Value = newValue
+	return
+end
+
 --This get called every time player leaves the game or
 --everytime there is money added into uncollected cash
 function DataManager.SaveLastPlayedTime(player: Player)
