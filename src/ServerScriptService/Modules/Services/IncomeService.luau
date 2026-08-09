@@ -53,10 +53,11 @@ function IncomeService.ProcessOfflineIncome(player: Player)
 			if not employeeRecord then
 				return
 			end
-			local employeeCooldown = employeeRecord.Cooldown
 			local employeePower = employeeRecord.Power
+			local cooldownReduction = setupData.CooldownReduction or 0
+			local actualCooldown = employeeRecord.Cooldown * (1 - (cooldownReduction / 100))
 
-			local moneyGenerated = (offlineTime / employeeCooldown) * employeePower * setupCashMulti
+			local moneyGenerated = (offlineTime / actualCooldown) * employeePower * setupCashMulti
 
 			totalOfflineMoney += moneyGenerated
 		end
@@ -89,9 +90,8 @@ function IncomeService.ProcessOnlineIncome()
 						local setupInfo = SetupData[setupIndex]
 
 						if employeeRecord and setupInfo then
-							local cooldownReduction = setupInfo.CooldownReduction
-							local actualCooldown = employeeRecord.Cooldown
-								- (employeeRecord.Cooldown * cooldownReduction)
+							local cooldownReduction = setupInfo.CooldownReduction or 0
+							local actualCooldown = employeeRecord.Cooldown * (1 - (cooldownReduction / 100))
 
 							--Check if empoyee existed inside the activeTimers array yet
 							if not activeTimers[employeeUUID] then

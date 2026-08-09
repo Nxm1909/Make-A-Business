@@ -17,6 +17,11 @@ local SetupData = require(RS.Shared.Data.SetupData)
 --Utils
 local npcDataUtil = require(RS.Shared.Utils.NPCUtils)
 
+--MODELS--
+local floorModels = ServerStorage.Models.Floors
+
+local FLOOR_HEIGHT = 16
+
 local BasesFolder = workspace.Base
 
 type BaseData = { [number]: Model }
@@ -37,10 +42,10 @@ function Base.AddPlayer(player: Player) --Add player to base
 			if child:GetAttribute("Owner") == "" then
 				child:SetAttribute("Owner", player.UserId)
 				Base.Bases[player.UserId] = child
-				
+
 				-- Gọi hàm detect pad ngay sau khi nhận Base (thêm đối số child)
 				MoneyPadManager.DetectMoneyPadTouched(player, child)
-				
+
 				BaseEvent:FireClient(player, "Claimed", child)
 				return
 			end
@@ -85,6 +90,49 @@ local function LoadExistedEmployeeAtSetup(player: Player, slotNum: number, setup
 	local NPCPivot = setupModel:FindFirstChild("NPCPivot")
 	employeeModel.Parent = NPCPivot
 	employeeModel:PivotTo(NPCPivot.CFrame)
+end
+
+function Base.LoadExistedFloors(player: Player) --Get called in data init
+	local playerData = DataManager.GetData(player)
+	if not playerData then
+		return
+	end
+
+	local baseModel = Base.GetBaseFromPlayer(player)
+	if not baseModel then
+		return
+	end
+	local floorOwned = playerData.FloorOwned
+
+	for i = 1, floorOwned do
+		local previousFloor = baseModel:FindFirstChild("Floor_" .. tostring(i - 1))
+		if not previousFloor then
+			warn("Cant find previous floor " .. tostring(i - 1))
+			return
+		end
+		local holeCover = previousFloor.Model:FindFirstChild("HoleCover")
+		if holeCover then --Floor 0 khong co hole cover
+			holeCover.Transparency = 1
+			holeCover.CanCollide = false
+		end
+
+		local NextFloorModel = floorModels.FloorDefault:Clone()
+		NextFloorModel.Name = "Floor_" .. tostring(i)
+		NextFloorModel.Parent = baseModel
+		NextFloorModel:PivotTo(previousFloor:GetPivot() * CFrame.new(0, FLOOR_HEIGHT, 0))
+
+		--Chuyen slotpart tu trong model sang SlotsFolder
+		local slotsModel = NextFloorModel.SlotsModel
+		for _, part in slotsModel:GetChildren() do
+			if part:IsA("BasePart") and part:GetAttribute("Slot") then
+				local attributeValue = tonumber(part:GetAttribute("Slot"))
+				local newValue = attributeValue + 8 * i
+				part:SetAttribute("Slot", newValue)
+				part.Name = tostring(newValue)
+				part.Parent = baseModel.Slots
+			end
+		end
+	end
 end
 
 function Base.LoadExistedTables(player: Player) --This get called in DataInit

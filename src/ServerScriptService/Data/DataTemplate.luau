@@ -27,6 +27,7 @@ export type NPCRecord = {
 return {
 	Cash = 100,
 	SlotsOwned = 0,
+	FloorOwned = 0,
 	OwnedSetups = {},
 	Slots = { --Luu thong tin ve vi tri moi slot
 		--[[

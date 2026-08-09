@@ -10,6 +10,7 @@ local ProfileStore = require(ServerScriptService.Libraries.ProfileStore)
 --Modules
 local Base = require(ServerScriptService.Modules.Base)
 local IncomeService = require(ServerScriptService.Modules.Services.IncomeService)
+local UpgradeBoardServer = require(ServerScriptService.Modules.UpgradeBoardServer)
 
 local function GetStoreName()
 	return RunService:IsStudio() and "Test" or "Live"
@@ -38,6 +39,10 @@ local function InitializeData(player: Player, profile: typeof(ProfileStore:Start
 	SlotsOwned.Name = "SlotsOwned"
 	SlotsOwned.Value = profile.Data.SlotsOwned
 
+	local FloorOwned = Instance.new("IntValue", leaderstats)
+	FloorOwned.Name = "Floors"
+	FloorOwned.Value = profile.Data.FloorOwned
+
 	--Process player's offline money
 	IncomeService.ProcessOfflineIncome(player)
 
@@ -45,6 +50,9 @@ local function InitializeData(player: Player, profile: typeof(ProfileStore:Start
 
 	--Initialize player's inventory
 	RS.Remotes.Inventory.GetInventory:FireClient(player, "LoadAll", profile.Data.OwnedSetups, profile.Data.NPCRecords)
+
+	--Reload upgradeBoard ui
+	UpgradeBoardServer.FirstLoadUpgradeBoard(player)
 end
 
 local function PlayerAdded(player: Player)
@@ -67,6 +75,7 @@ local function PlayerAdded(player: Player)
 		if player.Parent == Players then
 			DataManager.Profiles[player] = profile
 			InitializeData(player, profile)
+			Base.LoadExistedFloors(player)
 			Base.LoadExistedTables(player)
 		else
 			profile:EndSession()
