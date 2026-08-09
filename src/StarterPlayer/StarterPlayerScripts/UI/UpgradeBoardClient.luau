@@ -4,6 +4,8 @@ local Players = game:GetService("Players")
 local Remotes = RS.Remotes
 local player = Players.LocalPlayer
 local upgradeBoardSUI = player.PlayerGui:WaitForChild("SurfaceGuis"):WaitForChild("UpgradeBoard")
+--UTILS--
+local FormatText = require(RS.Shared.Utils.FormatText)
 
 --SOUNDS
 local purchaseUpgradeSound = RS.Components.Sounds.UpgradeBoard:WaitForChild("Purchase Button Selected")
@@ -98,7 +100,7 @@ Remotes.UpgradeBoard.OnClientEvent:Connect(function(upgradeType: string, nextPri
 			upgradeBoardSUI.TableUpgrade.BuyButton.Text = "MAX TABLES"
 			upgradeBoardSUI.TableUpgrade.Detail.Text = tostring(nextLevel) .. " (MAX)"
 		else
-			upgradeBoardSUI.TableUpgrade.BuyButton.Text = "$" .. tostring(nextPriceOrStatus)
+			upgradeBoardSUI.TableUpgrade.BuyButton.Text = "$" .. FormatText.FormatNumber(nextPriceOrStatus)
 			if setupDetail then
 				setupDetail.Text = tostring(nextLevel - 1) .. "  >>  " .. tostring(nextLevel)
 			end
@@ -111,7 +113,7 @@ Remotes.UpgradeBoard.OnClientEvent:Connect(function(upgradeType: string, nextPri
 				floorDetail.Text = tostring(nextLevel) .. " (MAX)"
 			end
 		else
-			upgradeBoardSUI.FloorUpgrade.BuyButton.Text = "$" .. tostring(nextPriceOrStatus)
+			upgradeBoardSUI.FloorUpgrade.BuyButton.Text = "$" .. FormatText.FormatNumber(nextPriceOrStatus)
 			if floorDetail then
 				floorDetail.Text = tostring(nextLevel - 1) .. "  >>  " .. tostring(nextLevel)
 			end
