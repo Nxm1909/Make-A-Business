@@ -48,6 +48,9 @@ RS.Remotes.Inventory.GetInventory.OnClientEvent:Connect(function(action: string,
 		-- InventoryService.AddNPC sẽ FireClient(player, "AddNPC", npcUUID, npcBaseRecord)
 		local npcUUID, npcRecord = ...
 		ClientNPCStore.AddRecord(npcUUID, npcRecord)
+	elseif action == "UpdateNPC" then
+		local npcUUID, npcRecord = ...
+		ClientNPCStore.UpdateRecord(npcUUID, npcRecord)
 	elseif action == "RemoveNPC" then
 		-- Server gửi về khi NPC bị xóa khỏi kho
 		-- InventoryService.RemoveNPC sẽ FireClient(player, "RemoveNPC", npcUUID)
