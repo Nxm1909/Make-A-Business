@@ -28,9 +28,17 @@ function Commands.Resetdata(playerUsedCommand: Player, playerNamePrefix) --playe
 	end
 end
 
-function Commands.Money(playerUsedCommand: Player, amount: number)
-	if tonumber(amount[1]) then
-		DataManager.AddCash(playerUsedCommand, amount[1])
+function Commands.Money(playerUsedCommand: Player, Args)
+	local playerNameReceive = string.lower(Args[1])
+	local moneyAmount = Args[2]
+	for _, player in Players:GetPlayers() do
+		local lowerName = string.lower(player.Name)
+
+		if string.sub(lowerName, 1, #playerNameReceive) == playerNameReceive then
+			if tonumber(moneyAmount) then
+				DataManager.UpdateCash(player, tonumber(moneyAmount))
+			end
+		end
 	end
 end
 

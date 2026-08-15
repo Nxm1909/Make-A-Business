@@ -60,6 +60,7 @@ function InventoryService.AddNPC(player: Player, npcIndex: string, npcRarity: st
 		Power = npcData.Power,
 		Cooldown = npcData.Cooldown,
 		EquippedSlot = nil,
+		isEquipped = false,
 	}
 
 	--DataManager.SaveRecord
@@ -72,10 +73,6 @@ function InventoryService.RemoveNPC(player: Player, npcUUID: string)
 	--DataManager.RemoveNPCRecord
 	DataManager.RemoveNPCRecord(player, npcUUID)
 	--FireClient to update
-	RS.Remotes.Inventory.GetInventory:FireClient(player, "RemoveNPC", npcUUID)
-end
-
-function InventoryService.HideNPCFromInventory(player: Player, npcUUID: string)
 	RS.Remotes.Inventory.GetInventory:FireClient(player, "RemoveNPC", npcUUID)
 end
 
@@ -97,16 +94,20 @@ function InventoryService.SwapNPC(player: Player, oldUUID: string, newUUID: stri
 		oldRecord = DataManager.GetNPCRecord(player, oldUUID)
 		if oldRecord then
 			oldRecord.EquippedSlot = nil
+			oldRecord.isEquipped = false
 		end
+		DataManager.UpdateNPCRecord(player, oldUUID, oldRecord)
 	end
 
 	--Gan npc vao trong slot moi
 	local newRecord = DataManager.GetNPCRecord(player, newUUID)
 	if newRecord then
 		newRecord.EquippedSlot = slotNumber
+		newRecord.isEquipped = true
 	end
+	DataManager.UpdateNPCRecord(player, newUUID, newRecord)
 
 	--Fire event de cap nhat trong inventory
-	RS.Remotes.Inventory.GetInventory:FireClient(player, "SwapNPC", oldUUID, newUUID, oldRecord)
+	RS.Remotes.Inventory.GetInventory:FireClient(player, "SwapNPC", oldUUID, newUUID, slotNumber)
 end
 return InventoryService

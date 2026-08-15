@@ -22,10 +22,11 @@ export type NPCRecord = {
 	Power: number,
 	Cooldown: number,
 	EquippedSlot: number,
+	isEquipped: boolean,
 }
 
 return {
-	Cash = 100,
+	Cash = 1000,
 	SlotsOwned = 0,
 	FloorOwned = 0,
 	OwnedSetups = {},
