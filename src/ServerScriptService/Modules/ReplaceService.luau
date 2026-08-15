@@ -76,12 +76,23 @@ function ReplaceService.ReplaceEmployee(player: Player, slotNum: number, newEmpl
 		return
 	end
 
+	--Kiem tra xem employee thay vao do da duoc dat vao trong slot nao hay chua
+	local newEmployeeRecord = DataManager.GetNPCRecord(player, newEmployeeUUID)
+	if newEmployeeRecord.isEquipped == true and newEmployeeRecord.EquippedSlot ~= nil then
+		warn("This employee has been equipped at slot: " .. tostring(newEmployeeRecord.EquippedSlot))
+		return
+	end
+
 	--Trong NPCRecord co equippedAtSlot, kiem tra xem co dung slot hien tai khong
 	local oldEmployeeRecord = DataManager.GetNPCRecord(player, oldEmployeeUUID)
 
 	--Neu employee chua ton tai (setup moi mua thi set equippedSlot cho record va hide khoi inventory)
 	if oldEmployeeRecord == nil then
 		DataManager.ChangeNPCEquippedSlot(player, newEmployeeUUID, slotNum)
+		--Update trang thai cua employee
+		newEmployeeRecord.EquippedSlot = slotNum
+		newEmployeeRecord.isEquipped = true
+		RS.Remotes.Inventory.GetInventory:FireClient(player, "UpdateNPC", newEmployeeUUID, newEmployeeRecord)
 	else
 		local currentSlotEquipped = oldEmployeeRecord.EquippedSlot
 		if not tonumber(currentSlotEquipped) == slotNum then
