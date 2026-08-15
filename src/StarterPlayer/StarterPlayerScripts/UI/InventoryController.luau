@@ -3,9 +3,11 @@ local RS = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local TweenService = game:GetService("TweenService")
+local StarterPlayer = game:GetService("StarterPlayer")
 
 --Utils
 local npcDataUtil = require(RS.Shared.Utils.NPCUtils)
+local ClientNPCStore = require(StarterPlayer.StarterPlayerScripts.Core.ClientNPCStore)
 
 --Objects data
 local setupData = require(RS.Shared.Data.SetupData)
@@ -79,6 +81,7 @@ local function SetUILayoutState(isDetailOpen: boolean, itemType: string?)
 		npcDetailFrame.Visible = false
 		setupDetailFrame.Position = LAYOUT_POSITIONS.DETAIL_FRAME
 		npcDetailFrame.Position = LAYOUT_POSITIONS.DETAIL_FRAME
+		npcDetailFrame:SetAttribute("ActiveUUID", "")
 	end
 end
 
@@ -128,10 +131,10 @@ local function HandleTabButtonSelected()
 	end)
 end
 
-local function UpdateDetailPanelContent(itemIndex: string, itemValue, itemType: string)
+local function CreateDetailPanel(itemIndex: string, itemType: string)
 	--Tu dong lay itemData tu itemIndex
 	if itemType == "Setup" then
-		local itemInfo = itemValue
+		local itemInfo = setupData[itemIndex]
 		if not itemInfo then
 			return
 		end
@@ -160,11 +163,15 @@ local function UpdateDetailPanelContent(itemIndex: string, itemValue, itemType: 
 			end
 		end)
 	elseif itemType == "NPC" then
-		local npcRecord = itemValue
+		local npcRecord = ClientNPCStore.GetRecord(itemIndex)
+		if not npcRecord then
+			return
+		end
 		local npcBaseData = npcDataUtil.GetDataByIndexAndRarity(npcRecord.Index, npcRecord.Rarity)
 
 		npcDetailFrame.CashFrame.Power.Text = (npcRecord.Power or 1)
 		npcDetailFrame.CooldownFrame.Cooldown.Text = (npcRecord.Cooldown or 0) .. "%"
+		npcDetailFrame.Level.Text = "Level " .. tostring(npcRecord.Level)
 		npcDetailFrame.ImageFrame.ItemImage.Image = npcBaseData.Image
 		npcDetailFrame.ItemName.Text = npcBaseData.Model
 
@@ -189,17 +196,21 @@ local function UpdateDetailPanelContent(itemIndex: string, itemValue, itemType: 
 	end
 end
 
-local function OnItemSelected(itemIndex: string, itemValue, itemType: string)
+local function OnItemSelected(itemIndex: string, itemType: string)
 	--Case1: player click the already selected item -> close detailPanel, reset variable
 	if currentSelectedItemIndex == itemIndex then
 		SetUILayoutState(false, itemType)
 		currentSelectedItemIndex = nil
+		npcDetailFrame:SetAttribute("ActiveUUID", "")
 		return
 	end
 
 	--Case2: Player click on the item is not selected yet -> open detailPane, set variable
+	if itemType == "NPC" then
+		npcDetailFrame:SetAttribute("ActiveUUID", itemIndex)
+	end
 	currentSelectedItemIndex = itemIndex
-	UpdateDetailPanelContent(itemIndex, itemValue, itemType)
+	CreateDetailPanel(itemIndex, itemType)
 	SetUILayoutState(true, itemType)
 end
 
@@ -238,7 +249,7 @@ function InventoryController.AddsetupCard(itemIndex: string, quantity: number) -
 		end
 
 		newItem.MouseButton1Click:Connect(function()
-			OnItemSelected(itemIndex, setupData[itemIndex], "Setup")
+			OnItemSelected(itemIndex, "Setup")
 		end)
 	end
 end
@@ -267,12 +278,20 @@ local function AddNPCCard(npcUUID: string, npcRecord)
 	local nameLabel = newCard:FindFirstChild("Name")
 	local npcImage = newCard:FindFirstChild("ItemImage")
 	local backgroundImage = newCard:FindFirstChild("Background")
-	-- local levelLabel = newCard:FindFirstChild("LevelLabel")
+	local levelLabel = newCard:FindFirstChild("Level")
 	-- local powerLabel = newCard:FindFirstChild("PowerLabel")
 	-- local rarityLabel = newCard:FindFirstChild("RarityLabel")
 
+	if npcRecord.isEquipped == true then
+		newCard:FindFirstChild("Equipped").Visible = true
+	end
+
+	if levelLabel then
+		levelLabel.Text = "Lv." .. tostring(npcRecord.Level)
+	end
+
 	if nameLabel then
-		nameLabel.Text = npcBaseData.Model or "??"
+		nameLabel.Text = npcBaseData.Model or "??;"
 	end
 
 	if npcImage then
@@ -295,8 +314,33 @@ local function AddNPCCard(npcUUID: string, npcRecord)
 	uuidToCardMap[npcUUID] = newCard
 
 	newCard.MouseButton1Click:Connect(function()
-		OnItemSelected(npcUUID, npcRecord, "NPC")
+		OnItemSelected(npcUUID, "NPC")
 	end)
+end
+
+local function UpdateNPCCard(employeeUUID: string)
+	--This one be called to take values from the ClientNPCStore and update the card
+	local employeeRecord = ClientNPCStore.GetRecord(employeeUUID)
+	if not employeeRecord then
+		return
+	end
+
+	--Thong tin tren card gom co hinh anh, equippedText va level, nhung hinh anh hien tai thi la gia tri fixed
+	local employeeCard = employeesHolder:FindFirstChild(employeeUUID)
+	if not employeeCard then
+		warn("Employee card is not found of " .. employeeUUID)
+		return
+	end
+
+	local isEmployeeEquipped = employeeRecord.isEquipped
+	local employeeLevel = employeeRecord.Level
+
+	if isEmployeeEquipped == true then
+		employeeCard.Equipped.Visible = true
+	else
+		employeeCard.Equipped.Visible = false
+	end
+	employeeCard.Level.Text = "Lv." .. tostring(employeeLevel)
 end
 
 -- Xóa thẻ NPC khỏi EmployeesHolder khi NPC bị bán/xóa
@@ -338,41 +382,28 @@ RS.Remotes.Inventory.GetInventory.OnClientEvent:Connect(function(action: string,
 				end
 			end
 		end
-
-		if ownedNPCs then
-			for npcUUID, npcRecord in pairs(ownedNPCs) do
-				if npcUUID and npcRecord.EquippedSlot == nil then
-					AddNPCCard(npcUUID, npcRecord)
-				end
-			end
-		end
 	elseif action == "UpdateSetup" then
 		local setupIndex, newQuantity = ...
 		InventoryController.AddsetupCard(setupIndex, newQuantity)
-	elseif action == "AddNPC" then
-		-- Server gửi về khi mua NPC mới thành công
-		-- InventoryService.AddNPC sẽ FireClient(player, "AddNPC", npcUUID, npcBaseRecord)
-		local npcUUID, npcRecord = ...
-		AddNPCCard(npcUUID, npcRecord)
-	elseif action == "RemoveNPC" then
-		-- Server gửi về khi NPC bị xóa khỏi kho
-		-- InventoryService.RemoveNPC sẽ FireClient(player, "RemoveNPC", npcUUID)
-		local npcUUID = ...
-		RemoveNPCCard(npcUUID)
-	elseif action == "SwapNPC" then
-		local oldUUID, newUUID, oldRecord = ...
-
-		--Them card cua NPC cu vao
-		if oldUUID and oldRecord then
-			AddNPCCard(oldUUID, oldRecord)
-		end
-
-		--Xoa card cua npc cu di
-		if newUUID then
-			RemoveNPCCard(newUUID)
-		end
 	end
 end)
+
+--Receive event from server if the player has upgraded succesfully, only the uuid and the level got back
+
+--Observers
+ClientNPCStore.RecordAdded.Event:Connect(function(npcUUID, npcRecord)
+	AddNPCCard(npcUUID, npcRecord)
+end)
+ClientNPCStore.RecordUpdated.Event:Connect(function(npcUUID, npcRecord)
+	--Update detail frame
+	if currentSelectedItemIndex == npcUUID then
+		CreateDetailPanel(npcUUID, "NPC")
+	end
+
+	--Update employee card
+	UpdateNPCCard(npcUUID)
+end)
+--TODO: Delete employee: ClientNPCStore.RecordRemoved
 
 task.spawn(function()
 	-- Khởi tạo trạng thái ban đầu: Hiện nút open, ẩn bảng Inventory

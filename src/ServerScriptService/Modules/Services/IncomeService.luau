@@ -26,7 +26,7 @@ function IncomeService.ProcessOfflineIncome(player: Player)
 		return
 	end
 
-	print("heloo")
+
 	local offlineTime = os.time() - lastPlayedTime
 	if offlineTime >= OFFLINE_CAP then
 		offlineTime = OFFLINE_CAP

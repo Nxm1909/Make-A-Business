@@ -7,6 +7,8 @@ local ServerScriptService = game:GetService("ServerScriptService")
 --Data template
 local dataTemplate = require(ServerScriptService.Data.DataTemplate)
 
+type NPCRecord = dataTemplate.NPCRecord
+
 --Store Profiles
 DataManager.Profiles = {}
 
@@ -17,6 +19,17 @@ function DataManager.AddCash(player: Player, amount: number)
 	end
 
 	profile.Data.Cash += amount
+	player.leaderstats.Cash.Value = profile.Data.Cash
+	--RS.Remotes.UpdateCash:FireClient(player, profile.Data.Cash)
+end
+
+function DataManager.UpdateCash(player: Player, amount: number)
+	local profile = DataManager.Profiles[player]
+	if not profile then
+		return
+	end
+
+	profile.Data.Cash = amount
 	player.leaderstats.Cash.Value = profile.Data.Cash
 	--RS.Remotes.UpdateCash:FireClient(player, profile.Data.Cash)
 end
@@ -99,6 +112,19 @@ function DataManager.GetNPCRecord(player: Player, npcUUID: string)
 	return npcRecord
 end
 
+function DataManager.UpdateNPCRecord(player: Player, npcUUID: string, newRecord: NPCRecord)
+	local playerProfile = DataManager.Profiles[player]
+	if not playerProfile then
+		return
+	end
+
+	if playerProfile.Data.NPCRecords[npcUUID] then
+		playerProfile.Data.NPCRecords[npcUUID] = newRecord
+	end
+
+	return
+end
+
 function DataManager.RemoveNPCRecord(player: Player, npcUUID: string)
 	local playerProfile = DataManager.Profiles[player]
 	if not playerProfile then
@@ -119,6 +145,7 @@ function DataManager.ChangeNPCEquippedSlot(player: Player, npcUUID: string, slot
 		return
 	end
 	playerProfile.Data.NPCRecords[npcUUID].EquippedSlot = slotNum
+	playerProfile.Data.NPCRecords[npcUUID].isEquipped = true
 end
 
 function DataManager.UpdateSlot(player: Player, slotNumber: number, setupIndex: string?, employeeUUID: string?)

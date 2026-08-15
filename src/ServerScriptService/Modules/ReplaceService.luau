@@ -82,7 +82,6 @@ function ReplaceService.ReplaceEmployee(player: Player, slotNum: number, newEmpl
 	--Neu employee chua ton tai (setup moi mua thi set equippedSlot cho record va hide khoi inventory)
 	if oldEmployeeRecord == nil then
 		DataManager.ChangeNPCEquippedSlot(player, newEmployeeUUID, slotNum)
-		InventoryService.HideNPCFromInventory(player, newEmployeeUUID)
 	else
 		local currentSlotEquipped = oldEmployeeRecord.EquippedSlot
 		if not tonumber(currentSlotEquipped) == slotNum then
