@@ -36,6 +36,7 @@ local LAYOUT_POSITIONS = {
 }
 
 local currentSelectedItemIndex: string? = nil
+local currentSelectedItemType: string? = nil
 
 --UTILS--
 local NPCDataUtil = require(RS.Shared.Utils.NPCUtils)
@@ -96,6 +97,8 @@ function InventoryController.CloseInventory()
 		--Close detailFrame va reset currentselectedItem
 		SetUILayoutState(false, nil)
 		currentSelectedItemIndex = nil
+		currentSelectedItemType = nil
+		InventoryController.ReplacedTarget = nil
 	end)
 end
 
@@ -143,25 +146,6 @@ local function CreateDetailPanel(itemIndex: string, itemType: string)
 		setupDetailFrame.CooldownFrame.Cooldown.Text = "-" .. (itemInfo.CooldownReduciton or 0) .. "%"
 		setupDetailFrame.ImageFrame.ItemImage.Image = itemInfo.Image
 		setupDetailFrame.ItemName.Text = itemInfo.Name
-
-		-- Dùng :Once để tránh event bị gán lặp nhiều lần khi đổi item được chọn
-		setupDetailFrame.PlaceButton.MouseButton1Click:Once(function()
-			local target = InventoryController.ReplacedTarget
-			if target ~= nil then
-				RS.Remotes.Inventory.ReplaceSetup:FireServer(target.SlotNumber, itemIndex) --Slot number and the new setup for replacing
-				--Close inventory
-				local openButton = inventoryUI.Main.btn_open
-				local holderFrame = inventoryUI.Main.HolderFrame
-
-				openButton.Visible = true
-				holderFrame.Visible = false
-
-				InventoryController.ReplacedTarget = nil
-				--Close detailFrame va reset currentselectedItem
-				SetUILayoutState(false, nil)
-				currentSelectedItemIndex = nil
-			end
-		end)
 	elseif itemType == "NPC" then
 		local npcRecord = ClientNPCStore.GetRecord(itemIndex)
 		if not npcRecord then
@@ -174,25 +158,6 @@ local function CreateDetailPanel(itemIndex: string, itemType: string)
 		npcDetailFrame.Level.Text = "Level " .. tostring(npcRecord.Level)
 		npcDetailFrame.ImageFrame.ItemImage.Image = npcBaseData.Image
 		npcDetailFrame.ItemName.Text = npcBaseData.Model
-
-		npcDetailFrame.PlaceButton.MouseButton1Click:Once(function()
-			local target = InventoryController.ReplacedTarget
-			if target ~= nil then
-				--Voi npc thi itemIndex la uuid
-				RS.Remotes.Inventory.ReplaceEmployee:FireServer(target.SlotNumber, itemIndex) --Slot number and the new employee for replacing
-				--Close inventory
-				local openButton = inventoryUI.Main.btn_open
-				local holderFrame = inventoryUI.Main.HolderFrame
-
-				openButton.Visible = true
-				holderFrame.Visible = false
-
-				InventoryController.ReplacedTarget = nil
-				--Close detailFrame va reset currentselectedItem
-				SetUILayoutState(false, nil)
-				currentSelectedItemIndex = nil
-			end
-		end)
 	end
 end
 
@@ -201,6 +166,7 @@ local function OnItemSelected(itemIndex: string, itemType: string)
 	if currentSelectedItemIndex == itemIndex then
 		SetUILayoutState(false, itemType)
 		currentSelectedItemIndex = nil
+		currentSelectedItemType = nil
 		npcDetailFrame:SetAttribute("ActiveUUID", "")
 		return
 	end
@@ -210,6 +176,7 @@ local function OnItemSelected(itemIndex: string, itemType: string)
 		npcDetailFrame:SetAttribute("ActiveUUID", itemIndex)
 	end
 	currentSelectedItemIndex = itemIndex
+	currentSelectedItemType = itemType
 	CreateDetailPanel(itemIndex, itemType)
 	SetUILayoutState(true, itemType)
 end
@@ -403,7 +370,41 @@ ClientNPCStore.RecordUpdated.Event:Connect(function(npcUUID, npcRecord)
 	--Update employee card
 	UpdateNPCCard(npcUUID)
 end)
---TODO: Delete employee: ClientNPCStore.RecordRemoved
+ClientNPCStore.RecordRemoved.Event:Connect(function(npcUUID)
+	RemoveNPCCard(npcUUID)
+	-- Nếu đang xem NPC bị xóa thì đóng detail panel
+	if currentSelectedItemIndex == npcUUID then
+		SetUILayoutState(false, "NPC")
+		currentSelectedItemIndex = nil
+		currentSelectedItemType = nil
+		npcDetailFrame:SetAttribute("ActiveUUID", "")
+	end
+end)
+
+--PlaceButton: Connect MỘT LẦN DUY NHẤT ở top-level, đọc currentSelectedItemIndex khi click
+local function HandlePlaceButtonClicked()
+	local target = InventoryController.ReplacedTarget
+	if not target or not currentSelectedItemIndex or not currentSelectedItemType then
+		return
+	end
+
+	if currentSelectedItemType == "Setup" then
+		RS.Remotes.Inventory.ReplaceSetup:FireServer(target.SlotNumber, currentSelectedItemIndex)
+	elseif currentSelectedItemType == "NPC" then
+		RS.Remotes.Inventory.ReplaceEmployee:FireServer(target.SlotNumber, currentSelectedItemIndex)
+	end
+
+	--Close inventory sau khi place
+	inventoryUI.Main.btn_open.Visible = true
+	inventoryUI.Main.HolderFrame.Visible = false
+	InventoryController.ReplacedTarget = nil
+	SetUILayoutState(false, nil)
+	currentSelectedItemIndex = nil
+	currentSelectedItemType = nil
+end
+
+setupDetailFrame.PlaceButton.MouseButton1Click:Connect(HandlePlaceButtonClicked)
+npcDetailFrame.PlaceButton.MouseButton1Click:Connect(HandlePlaceButtonClicked)
 
 task.spawn(function()
 	-- Khởi tạo trạng thái ban đầu: Hiện nút open, ẩn bảng Inventory
