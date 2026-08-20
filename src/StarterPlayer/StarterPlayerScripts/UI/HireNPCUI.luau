@@ -19,7 +19,7 @@ HireNPCUI.NPCModel = nil
 
 --METHODS--
 function HireNPCUI.HandleYesButton()
-	RS.Remotes.HireNPC.RequestConfirmHire:FireServer()
+	RS.Remotes.HireNPC.RequestConfirmHire:FireServer(HireNPCUI.NPCModel)
 	--Reset npcModel of module
 	HireNPCUI.NPCModel = nil
 	HireUI.Enabled = false
