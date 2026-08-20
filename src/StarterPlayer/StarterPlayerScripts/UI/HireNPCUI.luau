@@ -8,17 +8,26 @@ local RemotesFolder = RS:WaitForChild("Remotes")
 local Player = Players.LocalPlayer
 local PlayerGUI = Player:WaitForChild("PlayerGui")
 local HireUI = PlayerGUI:WaitForChild("HireUI")
+local containerFrame = HireUI.HolderFrame:WaitForChild("ContainerFrame")
+local yesButton = containerFrame:WaitForChild("YesButton")
+local noButton = containerFrame:WaitForChild("NoButton")
 
 local HireNPCUI = {}
+--Variable
+--NPC model for displaying
+HireNPCUI.NPCModel = nil
 
 --METHODS--
-function HireNPCUI.HandleYesButton(npcModel: Model)
-	RS.Remotes.HireNPC.RequestConfirmHire:FireServer(npcModel)
+function HireNPCUI.HandleYesButton()
+	RS.Remotes.HireNPC.RequestConfirmHire:FireServer()
+	--Reset npcModel of module
+	HireNPCUI.NPCModel = nil
 	HireUI.Enabled = false
 end
 
 function HireNPCUI.HandleNoButton()
 	if HireUI.Enabled then
+		HireNPCUI.NPCModel = nil
 		HireUI.Enabled = false
 	end
 end
@@ -29,15 +38,7 @@ function HireNPCUI.Main(NPCData, NPCModel)
 		HireUI.Enabled = true
 	end
 
-	local containerFrame = HireUI.HolderFrame:WaitForChild("ContainerFrame")
-	local yesButton = containerFrame:WaitForChild("YesButton")
-	local noButton = containerFrame:WaitForChild("NoButton")
-
-	yesButton.MouseButton1Click:Connect(function()
-		HireNPCUI.HandleYesButton(NPCModel)
-	end)
-	noButton.MouseButton1Click:Connect(HireNPCUI.HandleNoButton)
-
+	HireNPCUI.NPCModel = NPCModel
 	local detailFrame = containerFrame:WaitForChild("Details")
 	local powerText = detailFrame:WaitForChild("PowerText")
 	local cooldownText = detailFrame:WaitForChild("CooldownText")
@@ -49,5 +50,10 @@ end
 
 --GET EVENTS--
 RemotesFolder.HireNPC.ActiveHireNPCUI.OnClientEvent:Connect(HireNPCUI.Main)
+
+yesButton.MouseButton1Click:Connect(function()
+	HireNPCUI.HandleYesButton()
+end)
+noButton.MouseButton1Click:Connect(HireNPCUI.HandleNoButton)
 
 return HireNPCUI
