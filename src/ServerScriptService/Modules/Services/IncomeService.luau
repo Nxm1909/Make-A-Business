@@ -26,7 +26,6 @@ function IncomeService.ProcessOfflineIncome(player: Player)
 		return
 	end
 
-
 	local offlineTime = os.time() - lastPlayedTime
 	if offlineTime >= OFFLINE_CAP then
 		offlineTime = OFFLINE_CAP
@@ -45,13 +44,13 @@ function IncomeService.ProcessOfflineIncome(player: Player)
 		if setupIndex and employeeUUID then
 			local setupData = SetupData[setupIndex]
 			if not setupData then
-				return
+				continue
 			end
 			local setupCashMulti = setupData.MoneyMultiply
 
 			local employeeRecord = DataManager.GetNPCRecord(player, employeeUUID)
 			if not employeeRecord then
-				return
+				continue
 			end
 			local employeePower = employeeRecord.Power
 			local cooldownReduction = setupData.CooldownReduction or 0
@@ -74,7 +73,7 @@ function IncomeService.ProcessOnlineIncome()
 			for _, player in Players:GetPlayers() do
 				local playerData = DataManager.GetData(player)
 				if not playerData then
-					return
+					continue
 				end
 
 				local playerSlotsData = playerData.Slots
