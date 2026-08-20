@@ -216,7 +216,7 @@ function Base.ReplaceSetupAtSlot(player: Player, slotNum: number, newSetupName: 
 				return
 			end
 
-			TableSpawner.SpawnTable(spawnLocation, newSetupModel, playerBase, true)
+			TableSpawner.SpawnTable(spawnLocation, newSetupModel, playerBase)
 		end
 	end
 end

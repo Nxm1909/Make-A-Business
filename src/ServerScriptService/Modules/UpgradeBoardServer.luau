@@ -81,6 +81,7 @@ function UpgradeBoardServer.HandleNewTable(player: Player, baseModel: Model)
 
 	if not targetSlotPart then
 		RS.Remotes.UpgradeBoardAlert:FireClient(player, ALERT_TYPE.WARNING, "Max tables reached")
+		debounce[player.UserId] = nil
 		return
 	end
 
