@@ -24,6 +24,7 @@ export type NPC = {
 	State: string,
 	Animations: { [string]: AnimationTrack },
 	CurrentAnimName: string,
+	OnDespawn: ((NPC) -> ())?,
 
 	--Methods
 	PlayAnim: (self: NPC, animName: string) -> (),
@@ -85,6 +86,7 @@ function NPC:Reset(startNode)
 	self.CurrentNode = startNode
 	self.State = STATES.SPAWNING
 	self.CurrentAnimName = nil
+	self.OnDespawn = nil
 end
 
 --function to run animations smartly
@@ -126,6 +128,10 @@ function NPC:CleanUp()
 	--Turn of animations of npc
 	for _, track in pairs(self.Animations) do
 		track:Stop()
+	end
+
+	if self.OnDespawn then
+		self.OnDespawn(self)
 	end
 
 	-- Trả về Pool thay vì Destroy
