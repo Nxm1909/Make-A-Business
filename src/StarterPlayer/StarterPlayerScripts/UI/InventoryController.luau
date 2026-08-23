@@ -322,6 +322,12 @@ end
 ProximityPromptService.PromptTriggered:Connect(function(triggeredPrompt: ProximityPrompt, playerTriggered: Player)
 	if triggeredPrompt.Name == "ReplacePrompt" then
 		local setupModel = triggeredPrompt.Parent
+		
+		-- Kiểm tra xem bàn này có thuộc Base của mình không
+		local baseModel = setupModel.Parent.Parent
+		if baseModel and baseModel:GetAttribute("Owner") ~= player.UserId then
+			return -- Không cho phép tương tác với Base người khác
+		end
 
 		local slotNumber = setupModel:GetAttribute("SlotNumber")
 		local oldSetupName = setupModel:GetAttribute("SetupName")
@@ -415,6 +421,58 @@ task.spawn(function()
 	InventoryController.OpenInventory()
 	InventoryController.CloseInventory()
 	HandleTabButtonSelected()
+	
+	-- Ẩn ProximityPrompt ở Base của người khác
+	local function UpdatePromptVisibility(prompt: ProximityPrompt)
+		local baseModel = prompt:FindFirstAncestor("Base1") -- Tên base có thể là Base1, Base2, vv
+		if not baseModel then
+			-- Thử tìm ancestor là con trực tiếp của workspace.Base
+			local current = prompt
+			while current and current.Parent ~= workspace.Base do
+				current = current.Parent
+			end
+			baseModel = current
+		end
+
+		if baseModel and baseModel:IsA("Model") then
+			local ownerId = baseModel:GetAttribute("Owner")
+			if ownerId == player.UserId then
+				prompt.Enabled = true
+			else
+				prompt.Enabled = false
+			end
+		end
+	end
+
+	-- Lắng nghe khi có Prompt mới xuất hiện trên Map
+	workspace.Base.DescendantAdded:Connect(function(descendant)
+		if descendant:IsA("ProximityPrompt") then
+			-- Chờ một chút để chắc chắn Parent đã được gán đầy đủ
+			task.defer(function()
+				UpdatePromptVisibility(descendant)
+			end)
+		end
+	end)
+
+	-- Lắng nghe khi Base đổi chủ
+	for _, baseModel in workspace.Base:GetChildren() do
+		if baseModel:IsA("Model") then
+			baseModel:GetAttributeChangedSignal("Owner"):Connect(function()
+				for _, descendant in baseModel:GetDescendants() do
+					if descendant:IsA("ProximityPrompt") then
+						UpdatePromptVisibility(descendant)
+					end
+				end
+			end)
+		end
+	end
+
+	-- Quét lần đầu khi vào game
+	for _, descendant in workspace.Base:GetDescendants() do
+		if descendant:IsA("ProximityPrompt") then
+			UpdatePromptVisibility(descendant)
+		end
+	end
 end)
 
 return InventoryController
