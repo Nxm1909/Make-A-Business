@@ -11,7 +11,7 @@ function BaseUI.AddPlayerThumbnail(player: Player, base: Model)
 	
 	playerThumbnail.TextLabel.Text = "Your base"
 
-	local image = Players:GetUserThumbnailAsync(player.User, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size352x352)
+	local image = Players:GetUserThumbnailAsync(player.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size352x352)
 	playerThumbnail.ImageLabel.Image = image
 	playerThumbnail.Parent = base
 end
