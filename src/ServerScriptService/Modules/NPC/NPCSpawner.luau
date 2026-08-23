@@ -114,6 +114,9 @@ function NPCSpawner.SpawnNPC()
 	npc:SetAttribute("Name", npcValue.Name)
 	npc:SetAttribute("Rarity", npcValue.Rarity)
 	npc:SetAttribute("Index", npcKey)
+	
+	-- CHỈ ĐỊNH DỮ LIỆU ĐỘNG CHO NPC VỪA RÚT TỪ POOL
+	npcObject.Data = npcValue
 
 	-- Bắt đầu vòng đời AI
 	npcObject:Start()

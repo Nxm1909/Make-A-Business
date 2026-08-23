@@ -120,6 +120,11 @@ local function LoadExistedEmployeeAtSetup(player: Player, slotNum: number, setup
 	-- Dùng PoolManager thay vì Clone()
 	local npcObject = PoolManager.Get(employeeBaseData.Model, NPCPivot)
 	local employeeModel = npcObject.Model
+	
+	-- Xóa bỏ ProximityPrompt HireNPC (bị dính từ lúc rút ra khỏi Pool)
+	local targetPart = employeeModel:FindFirstChild("HumanoidRootPart") or employeeModel
+	local prox = targetPart:FindFirstChild("HireNPC")
+	if prox then prox:Destroy() end
 
 	employeeModel.Parent = NPCPivot
 	employeeModel:PivotTo(NPCPivot.CFrame)
@@ -288,6 +293,12 @@ function Base.ReplaceEmployeeAtSlot(player: Player, slotNum: number, npcModelNam
 
 	local npcObject = PoolManager.Get(npcModelName, spawnLocation)
 	local npcModel = npcObject.Model
+	
+	-- Xóa bỏ ProximityPrompt HireNPC (bị dính từ lúc rút ra khỏi Pool)
+	local targetPart = npcModel:FindFirstChild("HumanoidRootPart") or npcModel
+	local prox = targetPart:FindFirstChild("HireNPC")
+	if prox then prox:Destroy() end
+	
 	npcModel.Parent = spawnLocation
 	npcModel:PivotTo(spawnLocation.CFrame)
 	
