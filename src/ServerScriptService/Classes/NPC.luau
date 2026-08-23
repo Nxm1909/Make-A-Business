@@ -79,7 +79,9 @@ end
 function NPC:Reset(startNode)
 	self.Humanoid.WalkSpeed = 8
 	
-	-- TODO: Bạn có thể reset thêm Health (Máu) ở đây nếu cần!
+	-- Đảm bảo NPC không bị khóa cứng (do lúc trước làm việc ở bàn bị Anchor)
+	local hrp = self.Model:FindFirstChild("HumanoidRootPart")
+	if hrp then hrp.Anchored = false end
 	
 	--DUONG DI
 	self.StartNode = startNode
@@ -157,9 +159,11 @@ function NPC:Start()
 				continue
 			end
 
-			self.Humanoid:MoveTo(nextNode.Position)
-
-			self.Humanoid.MoveToFinished:Wait()
+			local reached = false
+			while not reached and self.State ~= STATES.DESPAWNING and self.Model and self.Model.Parent do
+				self.Humanoid:MoveTo(nextNode.Position)
+				reached = self.Humanoid.MoveToFinished:Wait()
+			end
 
 			self.CurrentNode = nextNode
 			task.wait()

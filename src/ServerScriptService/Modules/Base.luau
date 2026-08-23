@@ -125,6 +125,10 @@ local function LoadExistedEmployeeAtSetup(player: Player, slotNum: number, setup
 	local targetPart = employeeModel:FindFirstChild("HumanoidRootPart") or employeeModel
 	local prox = targetPart:FindFirstChild("HireNPC")
 	if prox then prox:Destroy() end
+	
+	-- Giữ chân nhân viên tại bàn (để không bị rớt xuyên map nếu NPCPivot không có CanCollide)
+	local hrp = employeeModel:FindFirstChild("HumanoidRootPart")
+	if hrp then hrp.Anchored = true end
 
 	employeeModel.Parent = NPCPivot
 	employeeModel:PivotTo(NPCPivot.CFrame)
@@ -298,6 +302,10 @@ function Base.ReplaceEmployeeAtSlot(player: Player, slotNum: number, npcModelNam
 	local targetPart = npcModel:FindFirstChild("HumanoidRootPart") or npcModel
 	local prox = targetPart:FindFirstChild("HireNPC")
 	if prox then prox:Destroy() end
+	
+	-- Giữ chân nhân viên tại bàn (để không bị rớt xuyên map)
+	local hrp = npcModel:FindFirstChild("HumanoidRootPart")
+	if hrp then hrp.Anchored = true end
 	
 	npcModel.Parent = spawnLocation
 	npcModel:PivotTo(spawnLocation.CFrame)
