@@ -88,6 +88,12 @@ function NPCSpawner.SpawnNPC()
 	local npcObject = PoolManager.Get(modelName, spawnPart)
 	local npc = npcObject.Model
 	
+	-- Set PrimaryPart / Pivot
+	local primaryPart = npc:FindFirstChild("HumanoidRootPart") or npc:FindFirstChild("Torso")
+	if primaryPart then
+		npc.PrimaryPart = primaryPart
+	end
+	
 	npc.Parent = workspace.NPC
 	npc:PivotTo(spawnPart.CFrame)
 	
