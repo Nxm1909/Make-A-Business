@@ -78,11 +78,17 @@ end
 -- Chạy mỗi lần NPC được lấy ra từ Pool (tái sử dụng)
 function NPC:Reset(startNode)
 	self.Humanoid.WalkSpeed = 8
-	
+
 	-- Đảm bảo NPC không bị khóa cứng (do lúc trước làm việc ở bàn bị Anchor)
-	local hrp = self.Model:FindFirstChild("HumanoidRootPart")
-	if hrp then hrp.Anchored = false end
-	
+	local hrp = self.Model:FindFirstChild("HumanoidRootPart") :: BasePart
+	if hrp then
+		hrp.Anchored = false
+		-- Set NetworkOwner về Server để tránh bị Client giành quyền giật lag
+		if hrp:CanSetNetworkOwnership() then
+			hrp:SetNetworkOwner(nil)
+		end
+	end
+
 	--DUONG DI
 	self.StartNode = startNode
 	self.CurrentNode = startNode
@@ -160,9 +166,29 @@ function NPC:Start()
 			end
 
 			local reached = false
-			while not reached and self.State ~= STATES.DESPAWNING and self.Model and self.Model.Parent do
-				self.Humanoid:MoveTo(nextNode.Position)
-				reached = self.Humanoid.MoveToFinished:Wait()
+			local targetPos = nextNode.Position
+			self.Humanoid:MoveTo(targetPos)
+
+			local t = 0
+			while self.State ~= STATES.DESPAWNING and self.Model and self.Model.Parent do
+				task.wait(0.1)
+				t += 0.1
+
+				local currentPos = self.Model:GetPivot().Position
+				local dist = (Vector3.new(currentPos.X, 0, currentPos.Z) - Vector3.new(targetPos.X, 0, targetPos.Z)).Magnitude
+
+				-- Đã tới nơi (chỉ xét trục ngang X,Z) -> đi tiếp luôn, không chờ MoveToFinished
+				if dist < 3 then
+					reached = true
+					break
+				end
+
+				-- Nếu quá 8 giây mà chưa tới (bị vướng thật sự) -> dịch chuyển qua luôn
+				if t >= 8 then
+					self.Model:PivotTo(nextNode.CFrame + Vector3.new(0, 3, 0))
+					reached = true
+					break
+				end
 			end
 
 			self.CurrentNode = nextNode
