@@ -255,6 +255,13 @@ function Base.ReplaceSetupAtSlot(player: Player, slotNum: number, newSetupName: 
 	local slotFolder = playerBase.Slots
 	for _, setupModel in setupFolder:GetChildren() do
 		if setupModel:GetAttribute("SlotNumber") == slotNum then
+			-- Thu hồi NPC cũ đang đứng ở bàn này về Pool TRƯỚC KHI xóa setup
+			if Base.EmployeeObjects[player.UserId] and Base.EmployeeObjects[player.UserId][slotNum] then
+				local oldNpcObj = Base.EmployeeObjects[player.UserId][slotNum]
+				PoolManager.Release(oldNpcObj.Model.Name, oldNpcObj)
+				Base.EmployeeObjects[player.UserId][slotNum] = nil
+			end
+
 			setupModel:Destroy()
 
 			--Spawn the new setup
