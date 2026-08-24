@@ -190,6 +190,15 @@ function UpgradeBoardServer.HandleNewFloor(player: Player, baseModel: Model)
 		RS.Remotes.UpgradeBoard:FireClient(player, "Floor upgrade", nextPrice, newFloorsOwned + 1)
 	end
 
+	-- CẬP NHẬT LẠI NÚT UPGRADE SETUP (Vì tầng mới đã mở thêm giới hạn slot)
+	local slotsOwned = playerData.SlotsOwned
+	if slotsOwned >= (newFloorsOwned + 1) * 8 then
+		RS.Remotes.UpgradeBoard:FireClient(player, "Table upgrade", "Max", slotsOwned)
+	else
+		local nextTablePrice = NextSetupUpgradePrice(slotsOwned)
+		RS.Remotes.UpgradeBoard:FireClient(player, "Table upgrade", nextTablePrice, slotsOwned + 1)
+	end
+
 	task.wait(UPGRADE_INTERVAL_TIME)
 	debounce[player.UserId] = nil
 end
