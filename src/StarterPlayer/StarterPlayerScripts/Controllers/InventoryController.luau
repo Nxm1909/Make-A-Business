@@ -7,7 +7,7 @@ local StarterPlayer = game:GetService("StarterPlayer")
 
 --Utils
 local npcDataUtil = require(RS.Shared.Utils.NPCUtils)
-local ClientNPCStore = require(StarterPlayer.StarterPlayerScripts.Core.ClientNPCStore)
+local ClientNPCStore = require(StarterPlayer.StarterPlayerScripts.Controllers.ClientNPCStore)
 
 --Objects data
 local setupData = require(RS.Shared.Data.SetupData)

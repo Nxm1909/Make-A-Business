@@ -1,10 +1,10 @@
 --SERVICES
 local RS = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
-local InventoryService = require(ServerScriptService.Modules.InventoryService)
+local InventoryService = require(ServerScriptService.Services.PlayerService.InventoryService)
 
 --DATA
-local DataManager = require(ServerScriptService.Data.DataManager)
+local DataManager = require(ServerScriptService.Services.DataService.DataManager)
 local SetupData = require(RS.Shared.Data.SetupData)
 
 local SetupShop = {}

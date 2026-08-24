@@ -5,7 +5,7 @@ local StarterPlayer = game:GetService("StarterPlayer")
 
 local npcDataUtil = require(RS.Shared.Utils.NPCUtils)
 local TextFormatter = require(RS.Shared.Utils.FormatText)
-local ClientNPCStore = require(StarterPlayer.StarterPlayerScripts.Core.ClientNPCStore)
+local ClientNPCStore = require(StarterPlayer.StarterPlayerScripts.Controllers.ClientNPCStore)
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")

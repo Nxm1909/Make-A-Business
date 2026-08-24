@@ -5,7 +5,7 @@ local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 
 --MODULES--
-local DataManager = require(ServerScriptService.Data.DataManager)
+local DataManager = require(ServerScriptService.Services.DataService.DataManager)
 
 local MoneyPadManager = {}
 local touchingDebounce = {}

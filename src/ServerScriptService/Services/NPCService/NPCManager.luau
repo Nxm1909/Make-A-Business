@@ -3,7 +3,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local RS = game:GetService("ReplicatedStorage")
 
 --MODULES--
-local NPCSpawner = require(ServerScriptService.Modules.NPC.NPCSpawner)
+local NPCSpawner = require(ServerScriptService.Services.NPCService.NPCSpawner)
 local NPCClass = require(ServerScriptService.Classes.NPC)
 
 --TYPES--

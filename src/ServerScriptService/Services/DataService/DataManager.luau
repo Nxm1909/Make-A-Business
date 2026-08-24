@@ -5,7 +5,7 @@ local RS = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 --Data template
-local dataTemplate = require(ServerScriptService.Data.DataTemplate)
+local dataTemplate = require(ServerScriptService.Services.DataService.DataTemplate)
 
 type NPCRecord = dataTemplate.NPCRecord
 

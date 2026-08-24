@@ -9,7 +9,7 @@ local NPCDataUtil = require(RS.Shared.Utils.NPCUtils)
 
 --Modules
 local SetupDataModule = require(RS.Shared.Data.SetupData)
-local DataManager = require(ServerScriptService.Data.DataManager)
+local DataManager = require(ServerScriptService.Services.DataService.DataManager)
 
 --types
 type SetupInfo = SetupDataModule.SetupInfo

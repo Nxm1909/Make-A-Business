@@ -7,9 +7,9 @@ local ServerStorage = game:GetService("ServerStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 --MODULES
-local DataManager = require(ServerScriptService.Data.DataManager)
-local TableSpawner = require(ServerScriptService.Modules.TableSpawner)
-local MoneyPadManager = require(ServerScriptService.Modules.Manager.MoneyPadManager)
+local DataManager = require(ServerScriptService.Services.DataService.DataManager)
+local TableSpawner = require(ServerScriptService.Utils.TableSpawner)
+local MoneyPadManager = require(ServerScriptService.Services.EconomyService.MoneyPadManager)
 local PoolManager = require(RS.Shared.Utils.PoolManager)
 
 --Objects Data

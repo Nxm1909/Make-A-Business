@@ -4,7 +4,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local RS = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 
-local DataManager = require(ServerScriptService.Data.DataManager)
+local DataManager = require(ServerScriptService.Services.DataService.DataManager)
 
 --Utils
 local SetupData = require(RS.Shared.Data.SetupData)

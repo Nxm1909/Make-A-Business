@@ -1,13 +1,13 @@
 --!strict
 local RS = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
-local ServerScriptServer = game:GetService("ServerScriptService")
+local ServerScriptService = game:GetService("ServerScriptService")
 local Players = game:GetService("Players")
 
 --MODULES
 local BaseModule = require(script.Parent.Base)
-local DataManager = require(ServerScriptServer.Data.DataManager)
-local TableSpawner = require(ServerScriptServer.Modules.TableSpawner)
+local DataManager = require(ServerScriptService.Services.DataService.DataManager)
+local TableSpawner = require(ServerScriptService.Utils.TableSpawner)
 
 local tableModels = ServerStorage.Models.Setups
 local floorModels = ServerStorage.Models.Floors
