@@ -6,12 +6,12 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 --DATA--
 local NPCData = require(RS.Shared.Data.NPCData)
-local DataManager = require(ServerScriptService.Data.DataManager)
+local DataManager = require(ServerScriptService.Services.DataService.DataManager)
 
 --MDDULES--
 local NPCManager = require(script.Parent.NPCManager)
 local NPCClass = require(ServerScriptService.Classes.NPC)
-local InventoryService = require(ServerScriptService.Modules.InventoryService)
+local InventoryService = require(ServerScriptService.Services.PlayerService.InventoryService)
 
 --TYPES--
 type NPC = NPCClass.NPC

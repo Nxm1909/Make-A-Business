@@ -3,7 +3,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local RS = game:GetService("ReplicatedStorage")
 
 --MODULES--
-local NPCSpawner = require(ServerScriptService.Modules.NPC.NPCSpawner)
+local NPCSpawner = require(ServerScriptService.Services.NPCService.NPCSpawner)
 local NPCClass = require(ServerScriptService.Classes.NPC)
 
 --TYPES--
@@ -31,28 +31,35 @@ function NPCManager.CanSpawn()
 end
 
 --METHODS--
+function NPCManager.UnregisterNPC(npcObject: NPC)
+	local npcInTable = table.find(NPCManager.ActiveNPCs, npcObject)
+	if npcInTable then
+		table.remove(NPCManager.ActiveNPCs, npcInTable)
+	end
+	NPCManager.ModelToObjectMap[npcObject.Model] = nil
+end
+
 function NPCManager.RegisterNPCToTable(npcObject: NPC)
 	table.insert(NPCManager.ActiveNPCs, npcObject)
-
 	NPCManager.ModelToObjectMap[npcObject.Model] = npcObject
-	local npcModel = npcObject.Model
 
-	npcModel.Destroying:Connect(function()
-		local npcInTable = table.find(NPCManager.ActiveNPCs, npcObject)
-		if npcInTable then
-			table.remove(NPCManager.ActiveNPCs, npcInTable)
-		end
-	end)
+	npcObject.OnDespawn = function()
+		NPCManager.UnregisterNPC(npcObject)
+	end
 end
 --UI HANDLING--
 function NPCManager.AttachProximityPrompt(npcObject: NPC)
 	local npcModel = npcObject.Model
-	local prox = Instance.new("ProximityPrompt")
-	prox.Name = "HireNPC"
-	prox.ObjectText = "HireNPC"
-	prox.RequiresLineOfSight = false
-	prox.MaxActivationDistance = 6
-	prox.Parent = npcModel:FindFirstChild("HumanoidRootPart") or npcModel
+	local targetPart = npcModel:FindFirstChild("HumanoidRootPart") or npcModel
+	
+	if not targetPart:FindFirstChild("HireNPC") then
+		local prox = Instance.new("ProximityPrompt")
+		prox.Name = "HireNPC"
+		prox.ObjectText = "HireNPC"
+		prox.RequiresLineOfSight = false
+		prox.MaxActivationDistance = 6
+		prox.Parent = targetPart
+	end
 end
 
 function NPCManager.SpawnLoop()

@@ -13,6 +13,7 @@ local NPCDataUtil = require(RS.Shared.Utils.NPCUtils)
 --FOLDER
 local animFolder = RS.Animations
 local Routes = require(ServerStorage.Data.NPCRoutes)
+local PoolManager = require(RS.Shared.Utils.PoolManager)
 
 export type NPC = {
 	Model: Model,
@@ -23,6 +24,7 @@ export type NPC = {
 	State: string,
 	Animations: { [string]: AnimationTrack },
 	CurrentAnimName: string,
+	OnDespawn: ((NPC) -> ())?,
 
 	--Methods
 	PlayAnim: (self: NPC, animName: string) -> (),
@@ -55,19 +57,14 @@ local ANIMATIONS = {
 }
 
 --Each npc spawns with specific route
-function NPC.new(model, startNode)
+-- Khởi tạo 1 lần duy nhất khi tạo mới NPC
+function NPC.new(model)
 	local self = setmetatable({}, NPC)
 	self.Model = model
 	self.Data = NPCDataUtil.GetDataByIndexAndRarity(model:GetAttribute("Index"), model:GetAttribute("Rarity"))
 	CollectionService:AddTag(self.Model, "NPC")
 	self.Humanoid = model:WaitForChild("Humanoid")
-	self.Humanoid.WalkSpeed = 8
 	self.Animator = self.Humanoid:WaitForChild("Animator")
-
-	--DUONG DI
-	self.StartNode = startNode
-	self.CurrentNode = startNode
-	self.State = STATES.SPAWNING
 
 	self.Animations = {}
 	local rigType = self.Humanoid.RigType == Enum.HumanoidRigType.R15 and "R15" or "R6"
@@ -76,6 +73,22 @@ function NPC.new(model, startNode)
 	end
 
 	return self
+end
+
+-- Chạy mỗi lần NPC được lấy ra từ Pool (tái sử dụng)
+function NPC:Reset(startNode)
+	self.Humanoid.WalkSpeed = 8
+	
+	-- Đảm bảo NPC không bị khóa cứng (do lúc trước làm việc ở bàn bị Anchor)
+	local hrp = self.Model:FindFirstChild("HumanoidRootPart")
+	if hrp then hrp.Anchored = false end
+	
+	--DUONG DI
+	self.StartNode = startNode
+	self.CurrentNode = startNode
+	self.State = STATES.SPAWNING
+	self.CurrentAnimName = nil
+	self.OnDespawn = nil
 end
 
 --function to run animations smartly
@@ -119,11 +132,12 @@ function NPC:CleanUp()
 		track:Stop()
 	end
 
-	self.Model.Parent = nil
+	if self.OnDespawn then
+		self.OnDespawn(self)
+	end
 
-	task.defer(function()
-		self.Model:Destroy()
-	end)
+	-- Trả về Pool thay vì Destroy
+	PoolManager.Release(self.Model.Name, self)
 end
 
 function NPC:Start()
@@ -145,9 +159,11 @@ function NPC:Start()
 				continue
 			end
 
-			self.Humanoid:MoveTo(nextNode.Position)
-
-			self.Humanoid.MoveToFinished:Wait()
+			local reached = false
+			while not reached and self.State ~= STATES.DESPAWNING and self.Model and self.Model.Parent do
+				self.Humanoid:MoveTo(nextNode.Position)
+				reached = self.Humanoid.MoveToFinished:Wait()
+			end
 
 			self.CurrentNode = nextNode
 			task.wait()

@@ -3,9 +3,9 @@ local RS = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 --Modules
-local InventoryService = require(ServerScriptService.Modules.InventoryService)
-local DataManager = require(ServerScriptService.Data.DataManager)
-local Base = require(ServerScriptService.Modules.Base)
+local InventoryService = require(ServerScriptService.Services.PlayerService.InventoryService)
+local DataManager = require(ServerScriptService.Services.DataService.DataManager)
+local Base = require(ServerScriptService.Services.Core.Base)
 
 --ObjectsData
 local SetupData = require(RS.Shared.Data.SetupData)

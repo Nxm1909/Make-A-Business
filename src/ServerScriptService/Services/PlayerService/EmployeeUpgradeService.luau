@@ -4,8 +4,8 @@ local RS = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 --MODULES--
-local DataManager = require(ServerScriptService.Data.DataManager)
-local DataTemplate = require(ServerScriptService.Data.DataTemplate)
+local DataManager = require(ServerScriptService.Services.DataService.DataManager)
+local DataTemplate = require(ServerScriptService.Services.DataService.DataTemplate)
 local NPCUtil = require(RS.Shared.Utils.NPCUtils)
 
 type EmployeeRecord = DataTemplate.NPCRecord

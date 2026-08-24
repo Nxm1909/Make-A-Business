@@ -10,8 +10,15 @@ local NPCRoutes = require(ServerStorage.Data.NPCRoutes)
 local NPCData = require(RS.Shared.Data.NPCData)
 local NPCRoutes = require(ServerStorage.Data.NPCRoutes)
 local NPCClass = require(ServerScriptService.Classes.NPC)
+local PoolManager = require(RS.Shared.Utils.PoolManager)
 
 local NPCSpawner = {}
+
+-- Đăng ký Pool cho tất cả NPC Models có sẵn
+-- (Bạn có thể tinh chỉnh prewarm size = 5 hoặc số khác tùy độ hiếm)
+for _, model in ipairs(ServerStorage.Models.NPC:GetChildren()) do
+	PoolManager.RegisterPool(model.Name, NPCClass, model, 2)
+end
 
 local rarity = NPCData.Rarity
 
@@ -76,33 +83,42 @@ function NPCSpawner.SpawnNPC()
 	local spawnPart = startNode[math.random(1, #startNode)]
 
 	local modelName = npcValue.Model
-	local npcModel = NPCSpawner.GetModel(modelName)
-
-	local npc = npcModel:Clone()
+	
+	-- Sử dụng PoolManager thay vì Clone() và NPCClass.new()
+	local npcObject = PoolManager.Get(modelName, spawnPart)
+	local npc = npcObject.Model
+	
 	npc.Parent = workspace.NPC
 	npc:PivotTo(spawnPart.CFrame)
+	
 	--NPC TAG BILLBOARD--
-	local templateTag = ServerStorage.Assets.UI.NPCTag
-	if not templateTag then
-		warn("Some thing wrong with npc tag")
-	end
-	local newTag = templateTag:Clone()
-	newTag.a_Name.Text = npcValue.Model
-	newTag.b_Rarity.Text = npcValue.Rarity
-	newTag.c_Frame.Cooldown.Text = npcValue.Cooldown
-	newTag.c_Frame.Money.Text = npcValue.Power
-	newTag.d_Cost.Text = npcValue.Cost
-
 	local npcModelHead = npc:FindFirstChild("Head")
-	newTag.Parent = npcModelHead or npc
+	local targetParent = npcModelHead or npc
+	
+	-- TODO: Kiểm tra xem con NPC lấy từ Pool này đã có Tag chưa để khỏi bị gắn đè 2, 3 cái Tag!
+	if not targetParent:FindFirstChild("NPCTag") then
+		local templateTag = ServerStorage.Assets.UI.NPCTag
+		if templateTag then
+			local newTag = templateTag:Clone()
+			newTag.Name = "NPCTag" -- Đổi tên để dễ check
+			newTag.a_Name.Text = npcValue.Model
+			newTag.b_Rarity.Text = npcValue.Rarity
+			newTag.c_Frame.Cooldown.Text = npcValue.Cooldown
+			newTag.c_Frame.Money.Text = npcValue.Power
+			newTag.d_Cost.Text = npcValue.Cost
+			newTag.Parent = targetParent
+		end
+	end
 
 	--SET ATTRIBUTES TO MODEL--
 	npc:SetAttribute("Name", npcValue.Name)
 	npc:SetAttribute("Rarity", npcValue.Rarity)
 	npc:SetAttribute("Index", npcKey)
+	
+	-- CHỈ ĐỊNH DỮ LIỆU ĐỘNG CHO NPC VỪA RÚT TỪ POOL
+	npcObject.Data = npcValue
 
-	--ASSIGN CLASS TO MODEL
-	local npcObject = NPCClass.new(npc, spawnPart)
+	-- Bắt đầu vòng đời AI
 	npcObject:Start()
 
 	return npcObject

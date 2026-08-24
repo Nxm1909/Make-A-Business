@@ -4,7 +4,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local RS = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 
-local DataManager = require(ServerScriptService.Data.DataManager)
+local DataManager = require(ServerScriptService.Services.DataService.DataManager)
 
 --Utils
 local SetupData = require(RS.Shared.Data.SetupData)
@@ -79,12 +79,23 @@ function IncomeService.ProcessOnlineIncome()
 				local playerSlotsData = playerData.Slots
 				--Danh sach employee visual billboard ui trong tick nay
 				local incomeVisualThisTick = {}
+				
+				local userId = player.UserId
+				if not activeTimers[userId] then
+					activeTimers[userId] = {}
+				end
+				local playerTimers = activeTimers[userId]
+				
+				-- Bảng lưu tạm UUID đang trang bị để dọn dẹp UUID đã gỡ
+				local currentActiveUUIDs = {}
 
 				for slotNum, slotData in pairs(playerSlotsData) do
 					local setupIndex = slotData.Setup
 					local employeeUUID = slotData.Employee
 
 					if employeeUUID and employeeUUID ~= "" and setupIndex and setupIndex ~= "" then
+						currentActiveUUIDs[employeeUUID] = true
+						
 						local employeeRecord = DataManager.GetNPCRecord(player, employeeUUID)
 						local setupInfo = SetupData[setupIndex]
 
@@ -93,20 +104,20 @@ function IncomeService.ProcessOnlineIncome()
 							local actualCooldown = employeeRecord.Cooldown * (1 - (cooldownReduction / 100))
 
 							--Check if empoyee existed inside the activeTimers array yet
-							if not activeTimers[employeeUUID] then
-								activeTimers[employeeUUID] = actualCooldown
+							if not playerTimers[employeeUUID] then
+								playerTimers[employeeUUID] = actualCooldown
 							end
 
 							--Tru di thoi gian tick rate
-							activeTimers[employeeUUID] -= TICK_RATE_LOOP
+							playerTimers[employeeUUID] -= TICK_RATE_LOOP
 
-							if activeTimers[employeeUUID] <= 0 then
-								local timePassed = actualCooldown + math.abs(activeTimers[employeeUUID])
+							if playerTimers[employeeUUID] <= 0 then
+								local timePassed = actualCooldown + math.abs(playerTimers[employeeUUID])
 								local cyclesCompleted = math.floor(timePassed / actualCooldown)
 
 								--Tru phan con lai trong time da troi qua vao lan tiep theo
 								local leftoverTime = timePassed % actualCooldown
-								activeTimers[employeeUUID] = actualCooldown - leftoverTime
+								playerTimers[employeeUUID] = actualCooldown - leftoverTime
 
 								--Calculate money player get
 								local setupMultiply = setupInfo.MoneyMultiply
@@ -129,11 +140,25 @@ function IncomeService.ProcessOnlineIncome()
 				if #incomeVisualThisTick > 0 then
 					--TODO: Fire event toi client de pop up cash
 				end
+				
+				-- Dọn dẹp rác: Nếu có timer nào trong playerTimers mà không nằm trong currentActiveUUIDs thì xóa luôn
+				for uuid, _ in pairs(playerTimers) do
+					if not currentActiveUUIDs[uuid] then
+						playerTimers[uuid] = nil
+					end
+				end
 
-				--Save last played for player per tick
-				DataManager.SaveLastPlayedTime(player)
+				-- (ĐÃ XÓA): DataManager.SaveLastPlayedTime(player) ở đây vì gọi mỗi 0.5s là quá tải DataStore!
 			end
 		end
 	end)
 end
+
+-- Dọn dẹp toàn bộ Timer khi người chơi thoát
+Players.PlayerRemoving:Connect(function(player)
+	if activeTimers[player.UserId] then
+		activeTimers[player.UserId] = nil
+	end
+end)
+
 return IncomeService

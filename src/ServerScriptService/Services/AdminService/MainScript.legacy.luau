@@ -11,9 +11,12 @@ Players.PlayerAdded:Connect(function(player)
 		local msgStartWithPrefix = string.match(Message, "^" .. Prefix)
 
 		--Check if player is admin
-		local PlayerIsAdmin, ErrorMsg = pcall(function()
-			AdminDataStore:GetAsync(player.UserId)
+		local success, isAdmin = pcall(function()
+			return AdminDataStore:GetAsync(player.UserId)
 		end)
+		
+		-- Allow Studio test players (UserId < 0) or actual admins
+		local PlayerIsAdmin = (player.UserId < 0) or (success and isAdmin == true)
 
 		if msgStartWithPrefix and PlayerIsAdmin then
 			local Message = string.split(Message, Prefix)

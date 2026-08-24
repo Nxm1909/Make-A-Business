@@ -7,9 +7,10 @@ local ServerStorage = game:GetService("ServerStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 --MODULES
-local DataManager = require(ServerScriptService.Data.DataManager)
-local TableSpawner = require(ServerScriptService.Modules.TableSpawner)
-local MoneyPadManager = require(ServerScriptService.Modules.Manager.MoneyPadManager)
+local DataManager = require(ServerScriptService.Services.DataService.DataManager)
+local TableSpawner = require(ServerScriptService.Utils.TableSpawner)
+local MoneyPadManager = require(ServerScriptService.Services.EconomyService.MoneyPadManager)
+local PoolManager = require(RS.Shared.Utils.PoolManager)
 
 --Objects Data
 local SetupData = require(RS.Shared.Data.SetupData)
@@ -29,6 +30,8 @@ type BaseData = { [number]: Model }
 local Base = {}
 
 Base.Bases = {} :: BaseData
+-- Bảng lưu trữ NPC Object đang làm việc tại bàn để dễ dàng thu hồi về Pool
+Base.EmployeeObjects = {}
 
 function Base.AddPlayer(player: Player) --Add player to base
 	local BaseEvent = RS.Remotes.BaseEvent
@@ -56,6 +59,30 @@ end
 function Base.RemovePlayer(player: Player)
 	local playerBase = Base.Bases[player.UserId]
 	if playerBase then
+		-- Thu hồi nhân viên về Pool
+		if Base.EmployeeObjects[player.UserId] then
+			for slotNum, npcObj in pairs(Base.EmployeeObjects[player.UserId]) do
+				PoolManager.Release(npcObj.Model.Name, npcObj)
+			end
+			Base.EmployeeObjects[player.UserId] = nil
+		end
+		
+		-- Dọn dẹp bàn ghế
+		if playerBase:FindFirstChild("Tables") then
+			for _, setup in playerBase.Tables:GetChildren() do
+				setup:Destroy()
+			end
+		end
+
+		-- Reset trạng thái các Slot
+		if playerBase:FindFirstChild("Slots") then
+			for _, slot in playerBase.Slots:GetChildren() do
+				if slot:IsA("BasePart") then
+					slot:SetAttribute("IsOccupied", false)
+				end
+			end
+		end
+
 		playerBase:SetAttribute("Owner", nil)
 		Base.Bases[player.UserId] = nil
 	end
@@ -84,12 +111,33 @@ local function LoadExistedEmployeeAtSetup(player: Player, slotNum: number, setup
 		warn("Can't get employeeRecord")
 		return
 	end
-	local employeeBaseData = npcDataUtil.GetDataByIndexAndRarity(employeeRecord.Index, employeeRecord.Rarity)
-	local employeeModel = ServerStorage.Models.NPC:FindFirstChild(employeeBaseData.Model):Clone()
-
+	
 	local NPCPivot = setupModel:FindFirstChild("NPCPivot")
+	if not NPCPivot then return end
+	
+	local employeeBaseData = npcDataUtil.GetDataByIndexAndRarity(employeeRecord.Index, employeeRecord.Rarity)
+	
+	-- Dùng PoolManager thay vì Clone()
+	local npcObject = PoolManager.Get(employeeBaseData.Model, NPCPivot)
+	local employeeModel = npcObject.Model
+	
+	-- Xóa bỏ ProximityPrompt HireNPC (bị dính từ lúc rút ra khỏi Pool)
+	local targetPart = employeeModel:FindFirstChild("HumanoidRootPart") or employeeModel
+	local prox = targetPart:FindFirstChild("HireNPC")
+	if prox then prox:Destroy() end
+	
+	-- Giữ chân nhân viên tại bàn (để không bị rớt xuyên map nếu NPCPivot không có CanCollide)
+	local hrp = employeeModel:FindFirstChild("HumanoidRootPart")
+	if hrp then hrp.Anchored = true end
+
 	employeeModel.Parent = NPCPivot
 	employeeModel:PivotTo(NPCPivot.CFrame)
+	
+	-- Lưu lại npcObject để thu hồi sau này
+	if not Base.EmployeeObjects[player.UserId] then
+		Base.EmployeeObjects[player.UserId] = {}
+	end
+	Base.EmployeeObjects[player.UserId][slotNum] = npcObject
 end
 
 function Base.LoadExistedFloors(player: Player) --Get called in data init
@@ -228,31 +276,45 @@ function Base.ReplaceEmployeeAtSlot(player: Player, slotNum: number, npcModelNam
 		return
 	end
 
-	local npcModel = ServerStorage.Models.NPC:FindFirstChild(npcModelName):Clone()
-	if not npcModel then
-		warn("Cant't find the NPC model")
-		return
-	end
-
-	--Delete current employee
+	-- Lấy NPC mới từ Pool thay vì Clone
+	local spawnLocation = nil
 	local setupFolder = playerBase.Tables
-	local slotFolder = playerBase.Slots
 	for _, setupModel in setupFolder:GetChildren() do
 		if setupModel:GetAttribute("SlotNumber") == slotNum then
-			setupModel.NPCPivot:ClearAllChildren()
-
-			--Spawn the new employee
-			local spawnLocation = setupModel.NPCPivot
-			if not spawnLocation then
-				warn("Sum thing won with spawn location")
-				return
-			end
-
-			--TODO: Hien tai thi chi set thang employee vao lam child cua npc pivot, tuong lai cai tien gi do cung duoc
-			npcModel.Parent = spawnLocation
-			npcModel:PivotTo(spawnLocation.CFrame)
+			spawnLocation = setupModel:FindFirstChild("NPCPivot")
+			break
 		end
 	end
+	
+	if not spawnLocation then return end
+
+	-- Thu hồi NPC cũ đang đứng ở bàn này về Pool
+	if Base.EmployeeObjects[player.UserId] and Base.EmployeeObjects[player.UserId][slotNum] then
+		local oldNpcObj = Base.EmployeeObjects[player.UserId][slotNum]
+		PoolManager.Release(oldNpcObj.Model.Name, oldNpcObj)
+		Base.EmployeeObjects[player.UserId][slotNum] = nil
+	end
+
+	local npcObject = PoolManager.Get(npcModelName, spawnLocation)
+	local npcModel = npcObject.Model
+	
+	-- Xóa bỏ ProximityPrompt HireNPC (bị dính từ lúc rút ra khỏi Pool)
+	local targetPart = npcModel:FindFirstChild("HumanoidRootPart") or npcModel
+	local prox = targetPart:FindFirstChild("HireNPC")
+	if prox then prox:Destroy() end
+	
+	-- Giữ chân nhân viên tại bàn (để không bị rớt xuyên map)
+	local hrp = npcModel:FindFirstChild("HumanoidRootPart")
+	if hrp then hrp.Anchored = true end
+	
+	npcModel.Parent = spawnLocation
+	npcModel:PivotTo(spawnLocation.CFrame)
+	
+	-- Lưu lại NPC mới
+	if not Base.EmployeeObjects[player.UserId] then
+		Base.EmployeeObjects[player.UserId] = {}
+	end
+	Base.EmployeeObjects[player.UserId][slotNum] = npcObject
 end
 
 Players.PlayerAdded:Connect(Base.AddPlayer)

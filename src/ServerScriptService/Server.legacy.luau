@@ -1,13 +1,13 @@
 --SERVICES
 local ServerScriptService = game:GetService("ServerScriptService")
 
-local modulesFolder = game:GetService("ServerScriptService").Modules
-local Base = require(modulesFolder.Base)
-local UpgradeBoard = require(modulesFolder.UpgradeBoardServer)
-local SetupShop = require(modulesFolder.ShopService.SetupShop)
-local ReplaceService = require(modulesFolder.ReplaceService)
-local HireNPC = require(ServerScriptService.Modules.NPC.HireNPC)
-local NPCSpawner = require(ServerScriptService.Modules.NPC.NPCSpawner)
-local NPCManager = require(ServerScriptService.Modules.NPC.NPCManager)
-local MoneyPadManager = require(ServerScriptService.Modules.Manager.MoneyPadManager)
-local EmployeeUpgradeService = require(ServerScriptService.Modules.Services.EmployeeUpgradeService)
+local Services = ServerScriptService:WaitForChild("Services")
+local Base = require(Services.Core.Base)
+local UpgradeBoard = require(Services.Core.UpgradeBoardServer)
+local SetupShop = require(Services.ShopService.SetupShop)
+local ReplaceService = require(Services.Core.ReplaceService)
+local HireNPC = require(Services.NPCService.HireNPC)
+local NPCSpawner = require(Services.NPCService.NPCSpawner)
+local NPCManager = require(Services.NPCService.NPCManager)
+local MoneyPadManager = require(Services.EconomyService.MoneyPadManager)
+local EmployeeUpgradeService = require(Services.PlayerService.EmployeeUpgradeService)

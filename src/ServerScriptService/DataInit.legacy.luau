@@ -5,19 +5,19 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local RS = game:GetService("ReplicatedStorage")
 
 --ProfileStore
-local ProfileStore = require(ServerScriptService.Libraries.ProfileStore)
+local ProfileStore = require(ServerScriptService.Services.DataService.ProfileStore)
 
 --Modules
-local Base = require(ServerScriptService.Modules.Base)
-local IncomeService = require(ServerScriptService.Modules.Services.IncomeService)
-local UpgradeBoardServer = require(ServerScriptService.Modules.UpgradeBoardServer)
+local Base = require(ServerScriptService.Services.Core.Base)
+local IncomeService = require(ServerScriptService.Services.EconomyService.IncomeService)
+local UpgradeBoardServer = require(ServerScriptService.Services.Core.UpgradeBoardServer)
 
 local function GetStoreName()
 	return RunService:IsStudio() and "Test" or "Live"
 end
 
-local Template = require(ServerScriptService.Data.DataTemplate)
-local DataManager = require(ServerScriptService.Data.DataManager)
+local Template = require(ServerScriptService.Services.DataService.DataTemplate)
+local DataManager = require(ServerScriptService.Services.DataService.DataManager)
 
 --Access Profile Store
 local PlayerStore = ProfileStore.New(GetStoreName(), Template)
