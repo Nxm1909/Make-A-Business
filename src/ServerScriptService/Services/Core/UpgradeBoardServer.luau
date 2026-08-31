@@ -58,6 +58,7 @@ function UpgradeBoardServer.HandleNewTable(player: Player, baseModel: Model)
 	local playerData = DataManager.GetData(player)
 	if not playerData then
 		warn("Player data is not found")
+		debounce[player.UserId] = nil
 		return
 	end
 
@@ -123,15 +124,16 @@ function UpgradeBoardServer.HandleNewTable(player: Player, baseModel: Model)
 end
 
 function UpgradeBoardServer.HandleNewFloor(player: Player, baseModel: Model)
-	local actualBase = BaseModule.GetBaseFromPlayer(player)
-	if actualBase ~= baseModel then
-		return
-	end
-
 	if debounce[player.UserId] then
 		return
 	end
 	debounce[player.UserId] = true
+
+	local actualBase = BaseModule.GetBaseFromPlayer(player)
+	if actualBase ~= baseModel then
+		debounce[player.UserId] = nil
+		return
+	end
 
 	local playerData = DataManager.GetData(player)
 	local currentFloorsOwned = playerData.FloorOwned
