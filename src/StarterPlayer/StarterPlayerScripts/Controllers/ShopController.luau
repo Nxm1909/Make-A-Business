@@ -8,7 +8,7 @@ local SetupData = require(RS.Shared:WaitForChild("Data").SetupData)
 
 local ShopController = {}
 
-local ShopsFolder = workspace:WaitForChild("Shops", 5)
+local ShopsFolder = workspace:WaitForChild("Shops")
 local SetupPrompt = ShopsFolder:WaitForChild("SetupShop").ShopPrompt
 
 local SetupFrame = player.PlayerGui:WaitForChild("Shops", 2).Setup.Frame
