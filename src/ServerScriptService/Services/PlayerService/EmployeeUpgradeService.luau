@@ -99,7 +99,9 @@ local function UpgradeEmployee(player: Player, employeeUUID: string, upgradeAmou
 
 	--Update employeeRecord
 	local newRecord = StatsAfterUpgrade(employeeRecord)
-	DataManager.UpdateNPCRecord(player, employeeUUID, newRecord)
+	if newRecord then
+		DataManager.UpdateNPCRecord(player, employeeUUID, newRecord)
+	end
 
 	--Upgrade successful send event current level back to client to calculate power and cooldown
 	RS.Remotes.BaseEvents.UpgradeEmployee:FireClient(player, employeeUUID, employeeRecord.Level)
