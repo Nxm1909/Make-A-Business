@@ -101,5 +101,5 @@ Players.PlayerRemoving:Connect(function(player)
 	DataManager.SaveLastPlayedTime(player)
 
 	profile:EndSession()
-	DataManager[player] = nil
+	DataManager.Profiles[player] = nil
 end)
