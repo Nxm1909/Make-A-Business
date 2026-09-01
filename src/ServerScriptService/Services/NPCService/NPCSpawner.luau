@@ -83,18 +83,24 @@ function NPCSpawner.SpawnNPC()
 	local spawnPart = startNode[math.random(1, #startNode)]
 
 	local modelName = npcValue.Model
-	
+
 	-- Sử dụng PoolManager thay vì Clone() và NPCClass.new()
 	local npcObject = PoolManager.Get(modelName, spawnPart)
 	local npc = npcObject.Model
-	
+
+	-- Set PrimaryPart / Pivot
+	local primaryPart = npc:FindFirstChild("HumanoidRootPart") or npc:FindFirstChild("Torso")
+	if primaryPart then
+		npc.PrimaryPart = primaryPart
+	end
+
 	npc.Parent = workspace.NPC
 	npc:PivotTo(spawnPart.CFrame)
-	
+
 	--NPC TAG BILLBOARD--
 	local npcModelHead = npc:FindFirstChild("Head")
 	local targetParent = npcModelHead or npc
-	
+
 	-- TODO: Kiểm tra xem con NPC lấy từ Pool này đã có Tag chưa để khỏi bị gắn đè 2, 3 cái Tag!
 	if not targetParent:FindFirstChild("NPCTag") then
 		local templateTag = ServerStorage.Assets.UI.NPCTag
@@ -114,7 +120,7 @@ function NPCSpawner.SpawnNPC()
 	npc:SetAttribute("Name", npcValue.Name)
 	npc:SetAttribute("Rarity", npcValue.Rarity)
 	npc:SetAttribute("Index", npcKey)
-	
+
 	-- CHỈ ĐỊNH DỮ LIỆU ĐỘNG CHO NPC VỪA RÚT TỪ POOL
 	npcObject.Data = npcValue
 

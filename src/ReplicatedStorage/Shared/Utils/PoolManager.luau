@@ -13,6 +13,20 @@ function PoolManager.RegisterPool(poolName: string, classModule: any, template: 
 	-- Prewarm: Sinh trước object vào bộ nhớ
 	for _ = 1, prewarmSize do
 		local newObj = classModule.new(template:Clone())
+		
+		-- CHỐNG LỖI HUMANOID: Không bao giờ được đưa Humanoid ra khỏi Workspace (nil hoặc ServerStorage)
+		-- Điều này làm hỏng hoàn toàn controller MoveTo của Humanoid khi tái sử dụng!
+		local poolFolder = workspace:FindFirstChild("NPCPool")
+		if not poolFolder then
+			poolFolder = Instance.new("Folder")
+			poolFolder.Name = "NPCPool"
+			poolFolder.Parent = workspace
+		end
+		newObj.Model.Parent = poolFolder
+		newObj.Model:PivotTo(CFrame.new(0, 10000, 0)) -- Đưa lên trời giấu
+		local hrp = newObj.Model:FindFirstChild("HumanoidRootPart") :: BasePart
+		if hrp then hrp.Anchored = true end
+		
 		table.insert(pools[poolName].Available, newObj)
 	end
 end
@@ -41,7 +55,16 @@ function PoolManager.Release(poolName: string, obj: any)
 	if pool then
 		table.insert(pool.Available, obj)
 		if obj.Model then
-			obj.Model.Parent = nil -- Giấu khỏi workspace
+			local poolFolder = workspace:FindFirstChild("NPCPool")
+			if not poolFolder then
+				poolFolder = Instance.new("Folder")
+				poolFolder.Name = "NPCPool"
+				poolFolder.Parent = workspace
+			end
+			obj.Model.Parent = poolFolder
+			obj.Model:PivotTo(CFrame.new(0, 10000, 0)) -- Đưa lên trời giấu
+			local hrp = obj.Model:FindFirstChild("HumanoidRootPart") :: BasePart
+			if hrp then hrp.Anchored = true end
 		end
 	else
 		if obj.Model then

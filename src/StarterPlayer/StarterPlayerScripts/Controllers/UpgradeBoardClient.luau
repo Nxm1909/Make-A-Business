@@ -45,9 +45,6 @@ end
 upgradeBoardSUI.TableUpgrade.BuyButton.MouseButton1Click:Connect(function()
 	if not debounce then
 		debounce = true
-		if not purchaseUpgradeSound.IsLoaded then
-			purchaseUpgradeSound.Loaded:Wait()
-		end
 		Remotes.UpgradeBoard:FireServer("Table upgrade", currentBase)
 
 		task.wait(coolDownTime)
@@ -59,9 +56,6 @@ end)
 upgradeBoardSUI.FloorUpgrade.BuyButton.MouseButton1Click:Connect(function()
 	if not debounce then
 		debounce = true
-		if not purchaseUpgradeSound.IsLoaded then
-			purchaseUpgradeSound.Loaded:Wait()
-		end
 		Remotes.UpgradeBoard:FireServer("Floor upgrade", currentBase)
 
 		task.wait(coolDownTime)

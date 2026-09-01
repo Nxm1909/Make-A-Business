@@ -187,6 +187,10 @@ function InventoryController.AddsetupCard(itemIndex: string, quantity: number) -
 	-- Nếu quantity <= 0, xóa item khỏi UI
 	if quantity <= 0 then
 		if existingItem then
+			if currentSelectedItemIndex == itemIndex then
+				SetUILayoutState(false, "SetUp")
+				currentSelectedItemIndex = nil
+			end
 			existingItem:Destroy()
 		end
 		return
@@ -320,9 +324,13 @@ local function RemoveNPCCard(npcUUID: string)
 end
 --ReplaceService TODO: chuyen handle prompt nay ve dung vi tri cua nos
 ProximityPromptService.PromptTriggered:Connect(function(triggeredPrompt: ProximityPrompt, playerTriggered: Player)
+	if playerTriggered ~= player then
+		return
+	end
+
 	if triggeredPrompt.Name == "ReplacePrompt" then
 		local setupModel = triggeredPrompt.Parent
-		
+
 		-- Kiểm tra xem bàn này có thuộc Base của mình không
 		local baseModel = setupModel.Parent.Parent
 		if baseModel and baseModel:GetAttribute("Owner") ~= player.UserId then
@@ -421,7 +429,7 @@ task.spawn(function()
 	InventoryController.OpenInventory()
 	InventoryController.CloseInventory()
 	HandleTabButtonSelected()
-	
+
 	-- Ẩn ProximityPrompt ở Base của người khác
 	local function UpdatePromptVisibility(prompt: ProximityPrompt)
 		local baseModel = prompt:FindFirstAncestor("Base1") -- Tên base có thể là Base1, Base2, vv

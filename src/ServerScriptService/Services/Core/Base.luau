@@ -126,6 +126,12 @@ local function LoadExistedEmployeeAtSetup(player: Player, slotNum: number, setup
 	local prox = targetPart:FindFirstChild("HireNPC")
 	if prox then prox:Destroy() end
 	
+	-- Set PrimaryPart / Pivot
+	local primaryPart = employeeModel:FindFirstChild("HumanoidRootPart") or employeeModel:FindFirstChild("Torso")
+	if primaryPart then
+		employeeModel.PrimaryPart = primaryPart
+	end
+	
 	-- Giữ chân nhân viên tại bàn (để không bị rớt xuyên map nếu NPCPivot không có CanCollide)
 	local hrp = employeeModel:FindFirstChild("HumanoidRootPart")
 	if hrp then hrp.Anchored = true end
@@ -255,6 +261,13 @@ function Base.ReplaceSetupAtSlot(player: Player, slotNum: number, newSetupName: 
 	local slotFolder = playerBase.Slots
 	for _, setupModel in setupFolder:GetChildren() do
 		if setupModel:GetAttribute("SlotNumber") == slotNum then
+			-- Thu hồi NPC cũ đang đứng ở bàn này về Pool TRƯỚC KHI xóa setup
+			if Base.EmployeeObjects[player.UserId] and Base.EmployeeObjects[player.UserId][slotNum] then
+				local oldNpcObj = Base.EmployeeObjects[player.UserId][slotNum]
+				PoolManager.Release(oldNpcObj.Model.Name, oldNpcObj)
+				Base.EmployeeObjects[player.UserId][slotNum] = nil
+			end
+
 			setupModel:Destroy()
 
 			--Spawn the new setup
@@ -302,6 +315,12 @@ function Base.ReplaceEmployeeAtSlot(player: Player, slotNum: number, npcModelNam
 	local targetPart = npcModel:FindFirstChild("HumanoidRootPart") or npcModel
 	local prox = targetPart:FindFirstChild("HireNPC")
 	if prox then prox:Destroy() end
+	
+	-- Set PrimaryPart / Pivot
+	local primaryPart = npcModel:FindFirstChild("HumanoidRootPart") or npcModel:FindFirstChild("Torso")
+	if primaryPart then
+		npcModel.PrimaryPart = primaryPart
+	end
 	
 	-- Giữ chân nhân viên tại bàn (để không bị rớt xuyên map)
 	local hrp = npcModel:FindFirstChild("HumanoidRootPart")

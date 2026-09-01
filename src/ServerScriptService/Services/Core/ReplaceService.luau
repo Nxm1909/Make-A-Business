@@ -79,8 +79,11 @@ function ReplaceService.ReplaceEmployee(player: Player, slotNum: number, newEmpl
 	--Kiem tra xem employee thay vao do da duoc dat vao trong slot nao hay chua
 	local newEmployeeRecord = DataManager.GetNPCRecord(player, newEmployeeUUID)
 	if newEmployeeRecord.isEquipped == true and newEmployeeRecord.EquippedSlot ~= nil then
-		warn("This employee has been equipped at slot: " .. tostring(newEmployeeRecord.EquippedSlot))
-		return
+		-- TRỪ KHI ta đang spawn lại chính employee đó vào lại slot (trường hợp replace setup)
+		if newEmployeeUUID ~= oldEmployeeUUID then
+			warn("This employee has been equipped at slot: " .. tostring(newEmployeeRecord.EquippedSlot))
+			return
+		end
 	end
 
 	--Trong NPCRecord co equippedAtSlot, kiem tra xem co dung slot hien tai khong
@@ -105,8 +108,10 @@ function ReplaceService.ReplaceEmployee(player: Player, slotNum: number, newEmpl
 			return
 		end
 
-		--SwapNPC trong Inventory
-		InventoryService.SwapNPC(player, oldEmployeeUUID, newEmployeeUUID, slotNum)
+		--SwapNPC trong Inventory (Chỉ swap nếu đây là 2 employee khác nhau)
+		if newEmployeeUUID ~= oldEmployeeUUID then
+			InventoryService.SwapNPC(player, oldEmployeeUUID, newEmployeeUUID, slotNum)
+		end
 	end
 
 	--Update thong tin cho data cua slot

@@ -7,6 +7,9 @@ local ServerScriptService = game:GetService("ServerScriptService")
 --Data template
 local dataTemplate = require(ServerScriptService.Services.DataService.DataTemplate)
 
+--UTILS--
+local TableUtil = require(RS.Shared.Utils.TableUtil)
+--TYPES--
 type NPCRecord = dataTemplate.NPCRecord
 
 --Store Profiles
@@ -252,24 +255,8 @@ function DataManager.ResetData(player: Player)
 	local profile = DataManager.Profiles[player]
 
 	if profile and DataManager.Template then
-		-- Tạo một bản sao sạch sẽ của Template mặc định
-		local cleanData = {}
-		for key, value in pairs(DataManager.Template) do
-			-- Nếu value là bảng (table) thì clone nhẹ, còn giá trị thường thì gán thẳng
-			if type(value) == "table" then
-				cleanData[key] = table.clone(value)
-			else
-				cleanData[key] = value
-			end
-		end
-
-		-- Ghi đè toàn bộ Data hiện tại bằng Data rỗng
-		profile.Data = cleanData
-
-		-- Kick người chơi. ProfileStore sẽ tự động LƯU CÁI DATA RỖNG này một cách an toàn
-		player:Kick("Data ressetted. Please rejoin!")
-	else
-		warn("Can't find Profile or Template")
+		profile.Data = TableUtil.DeepCopy(DataManager.Template)
+		player:Kick("Data resetted. Please rejoin!")
 	end
 end
 

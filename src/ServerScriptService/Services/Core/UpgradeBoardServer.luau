@@ -17,7 +17,7 @@ local MAX_FLOORS_UPGRADE = 10
 local SETUP_UPGRADE_BASE_PIRCE = 100
 local SETUP_PRICE_MULTIPLIER = 2
 local FLOOR_UPGRADE_BASE_PRICE = 30000
-local FLOOR_PRICE_MULTIPLIER = 5
+local FLOOR_PRICE_MULTIPLIER = 50
 local UPGRADE_INTERVAL_TIME = 0.5
 
 local ALERT_TYPE = {
@@ -58,6 +58,7 @@ function UpgradeBoardServer.HandleNewTable(player: Player, baseModel: Model)
 	local playerData = DataManager.GetData(player)
 	if not playerData then
 		warn("Player data is not found")
+		debounce[player.UserId] = nil
 		return
 	end
 
@@ -123,15 +124,16 @@ function UpgradeBoardServer.HandleNewTable(player: Player, baseModel: Model)
 end
 
 function UpgradeBoardServer.HandleNewFloor(player: Player, baseModel: Model)
-	local actualBase = BaseModule.GetBaseFromPlayer(player)
-	if actualBase ~= baseModel then
-		return
-	end
-
 	if debounce[player.UserId] then
 		return
 	end
 	debounce[player.UserId] = true
+
+	local actualBase = BaseModule.GetBaseFromPlayer(player)
+	if actualBase ~= baseModel then
+		debounce[player.UserId] = nil
+		return
+	end
 
 	local playerData = DataManager.GetData(player)
 	local currentFloorsOwned = playerData.FloorOwned
@@ -188,6 +190,15 @@ function UpgradeBoardServer.HandleNewFloor(player: Player, baseModel: Model)
 	else
 		local nextPrice = NextFloorUpgradePrice(newFloorsOwned)
 		RS.Remotes.UpgradeBoard:FireClient(player, "Floor upgrade", nextPrice, newFloorsOwned + 1)
+	end
+
+	-- CẬP NHẬT LẠI NÚT UPGRADE SETUP (Vì tầng mới đã mở thêm giới hạn slot)
+	local slotsOwned = playerData.SlotsOwned
+	if slotsOwned >= (newFloorsOwned + 1) * 8 then
+		RS.Remotes.UpgradeBoard:FireClient(player, "Table upgrade", "Max", slotsOwned)
+	else
+		local nextTablePrice = NextSetupUpgradePrice(slotsOwned)
+		RS.Remotes.UpgradeBoard:FireClient(player, "Table upgrade", nextTablePrice, slotsOwned + 1)
 	end
 
 	task.wait(UPGRADE_INTERVAL_TIME)
