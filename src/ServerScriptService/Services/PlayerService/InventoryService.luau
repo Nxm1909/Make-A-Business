@@ -56,7 +56,6 @@ function InventoryService.AddNPC(player: Player, npcIndex: string, npcRarity: st
 		UUID = npcUUID,
 		Index = npcIndex,
 		Rarity = npcRarity,
-		Level = 1,
 		Power = npcData.Power,
 		Cooldown = npcData.Cooldown,
 		EquippedSlot = nil,

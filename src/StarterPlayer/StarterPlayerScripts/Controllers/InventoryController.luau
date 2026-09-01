@@ -155,7 +155,6 @@ local function CreateDetailPanel(itemIndex: string, itemType: string)
 
 		npcDetailFrame.CashFrame.Power.Text = (npcRecord.Power or 1)
 		npcDetailFrame.CooldownFrame.Cooldown.Text = (npcRecord.Cooldown or 0) .. "%"
-		npcDetailFrame.Level.Text = "Level " .. tostring(npcRecord.Level)
 		npcDetailFrame.ImageFrame.ItemImage.Image = npcBaseData.Image
 		npcDetailFrame.ItemName.Text = npcBaseData.Model
 	end
@@ -249,16 +248,11 @@ local function AddNPCCard(npcUUID: string, npcRecord)
 	local nameLabel = newCard:FindFirstChild("Name")
 	local npcImage = newCard:FindFirstChild("ItemImage")
 	local backgroundImage = newCard:FindFirstChild("Background")
-	local levelLabel = newCard:FindFirstChild("Level")
 	-- local powerLabel = newCard:FindFirstChild("PowerLabel")
 	-- local rarityLabel = newCard:FindFirstChild("RarityLabel")
 
 	if npcRecord.isEquipped == true then
 		newCard:FindFirstChild("Equipped").Visible = true
-	end
-
-	if levelLabel then
-		levelLabel.Text = "Lv." .. tostring(npcRecord.Level)
 	end
 
 	if nameLabel then
@@ -275,7 +269,6 @@ local function AddNPCCard(npcUUID: string, npcRecord)
 			backgroundImage.Image = rarityBackgroundID
 		end
 	end
-	-- if levelLabel then levelLabel.Text = "Lv." .. (npcRecord.Level or 1) end
 	-- if powerLabel then powerLabel.Text = "Power: " .. (npcRecord.Power or 0) end
 	-- if rarityLabel then rarityLabel.Text = npcRecord.Rarity or "Common" end
 
@@ -304,14 +297,12 @@ local function UpdateNPCCard(employeeUUID: string)
 	end
 
 	local isEmployeeEquipped = employeeRecord.isEquipped
-	local employeeLevel = employeeRecord.Level
 
 	if isEmployeeEquipped == true then
 		employeeCard.Equipped.Visible = true
 	else
 		employeeCard.Equipped.Visible = false
 	end
-	employeeCard.Level.Text = "Lv." .. tostring(employeeLevel)
 end
 
 -- Xóa thẻ NPC khỏi EmployeesHolder khi NPC bị bán/xóa

@@ -18,6 +18,7 @@ end
 
 local Template = require(ServerScriptService.Services.DataService.DataTemplate)
 local DataManager = require(ServerScriptService.Services.DataService.DataManager)
+local NPCUtils = require(RS.Shared.Utils.NPCUtils)
 
 --Access Profile Store
 local PlayerStore = ProfileStore.New(GetStoreName(), Template)
@@ -42,6 +43,16 @@ local function InitializeData(player: Player, profile: typeof(ProfileStore:Start
 	local FloorOwned = Instance.new("IntValue", leaderstats)
 	FloorOwned.Name = "Floors"
 	FloorOwned.Value = profile.Data.FloorOwned
+
+	-- Data Migration: Reset NPC stats to base and remove Level
+	for _, record in pairs(profile.Data.NPCRecords) do
+		local npcData = NPCUtils.GetDataByIndexAndRarity(record.Index, record.Rarity)
+		if npcData then
+			record.Power = npcData.Power
+			record.Cooldown = npcData.Cooldown
+		end
+		record.Level = nil
+	end
 
 	--Process player's offline money
 	IncomeService.ProcessOfflineIncome(player)
