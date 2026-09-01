@@ -1,7 +1,5 @@
 local RS = game:GetService("ReplicatedStorage")
 
-local npcDataUtil = require(RS.Shared.Utils.NPCUtils)
-
 local ClientNPCStore = {}
 
 ClientNPCStore.Records = {}
@@ -83,24 +81,4 @@ RS.Remotes.Inventory.GetInventory.OnClientEvent:Connect(function(action: string,
 	end
 end)
 
-RS.Remotes.BaseEvents.UpgradeEmployee.OnClientEvent:Connect(function(employeeUUID: string, currentLevel: number)
-	local employeeRecord = ClientNPCStore.GetRecord(employeeUUID)
-	if not employeeRecord then
-		return
-	end
-	local baseData = npcDataUtil.GetDataByIndexAndRarity(employeeRecord.Index, employeeRecord.Rarity)
-
-	local newPower = npcDataUtil.StatAtLevel(baseData.Power, baseData.MaxPower, currentLevel)
-	local newCooldown = npcDataUtil.StatAtLevel(baseData.Cooldown, baseData.MaxCooldown, currentLevel)
-
-	employeeRecord.Level = currentLevel
-	employeeRecord.Power = newPower
-	employeeRecord.Cooldown = newCooldown
-	ClientNPCStore.UpdateRecord(employeeUUID, employeeRecord)
-
-	-- --Update the detailPanel
-	-- if currentSelectedItemIndex == employeeUUID then
-	-- 	CreateDetailPanel(employeeUUID, "NPC")
-	-- end
-end)
 return ClientNPCStore

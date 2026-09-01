@@ -10,4 +10,4 @@ local HireNPC = require(Services.NPCService.HireNPC)
 local NPCSpawner = require(Services.NPCService.NPCSpawner)
 local NPCManager = require(Services.NPCService.NPCManager)
 local MoneyPadManager = require(Services.EconomyService.MoneyPadManager)
-local EmployeeUpgradeService = require(Services.PlayerService.EmployeeUpgradeService)
+

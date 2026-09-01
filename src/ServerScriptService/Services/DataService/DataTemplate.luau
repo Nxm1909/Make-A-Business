@@ -18,7 +18,6 @@ export type NPCRecord = {
 	UUID: string,
 	Index: number,
 	Rarity: string,
-	Level: number,
 	Power: number,
 	Cooldown: number,
 	EquippedSlot: number,
