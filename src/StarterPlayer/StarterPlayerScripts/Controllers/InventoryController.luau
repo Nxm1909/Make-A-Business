@@ -324,6 +324,10 @@ local function RemoveNPCCard(npcUUID: string)
 end
 --ReplaceService TODO: chuyen handle prompt nay ve dung vi tri cua nos
 ProximityPromptService.PromptTriggered:Connect(function(triggeredPrompt: ProximityPrompt, playerTriggered: Player)
+	if playerTriggered ~= player then
+		return
+	end
+
 	if triggeredPrompt.Name == "ReplacePrompt" then
 		local setupModel = triggeredPrompt.Parent
 
