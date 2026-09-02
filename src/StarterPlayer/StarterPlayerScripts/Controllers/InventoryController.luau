@@ -25,8 +25,7 @@ local employeesHolder = mainInventory.EmployeesHolder
 local templateItem = setupsHolder:FindFirstChild("ItemTemplate")
 local npcCardTemplate = employeesHolder:FindFirstChild("NPCCardTemplate")
 
--- Ánh xạ UUID -> Card UI (để xóa card khi NPC bị xóa khỏi kho)
-local uuidToCardMap: { [string]: GuiObject } = {}
+-- Ánh xạ UUID -> Card UI (đã loại bỏ để chuyển sang gộp nhóm)
 
 --VARIBALES--
 local LAYOUT_POSITIONS = {
@@ -157,6 +156,18 @@ local function CreateDetailPanel(itemIndex: string, itemType: string)
 		npcDetailFrame.CooldownFrame.Cooldown.Text = (npcRecord.Cooldown or 0) .. "%"
 		npcDetailFrame.ImageFrame.ItemImage.Image = npcBaseData.Image
 		npcDetailFrame.ItemName.Text = npcBaseData.Model
+
+		local statusText = npcDetailFrame:FindFirstChild("StatusText")
+		if statusText then
+			if npcRecord.isEquipped then
+				statusText.Visible = true
+				statusText.Text = "Equipped at Slot : " .. tostring(npcRecord.EquippedSlot)
+				npcDetailFrame.PlaceButton.Visible = false
+			else
+				statusText.Visible = false
+				npcDetailFrame.PlaceButton.Visible = true
+			end
+		end
 	end
 end
 
@@ -224,93 +235,130 @@ function InventoryController.AddsetupCard(itemIndex: string, quantity: number) -
 	end
 end
 
--- Thêm thẻ NPC mới vào EmployeesHolder khi mua NPC thành công
-local function AddNPCCard(npcUUID: string, npcRecord)
-	local npcIndex = npcRecord.Index --Gio thanh so nguyen nen ko co tac dung may
-	local npcRarity = npcRecord.Rarity
-	local npcBaseData = NPCDataUtil.GetDataByIndexAndRarity(npcIndex, npcRarity)
+local function SyncNPCCards()
+	local equippedRecords = {}
+	local unequippedGroups = {}
 
-	-- Tránh duplicate card
-	if uuidToCardMap[npcUUID] then
-		return
-	end
-
-	if not npcCardTemplate then
-		warn("NPCCardTemplate không tìm thấy trong EmployeesHolder!")
-		return
-	end
-
-	local newCard = npcCardTemplate:Clone()
-	newCard.Name = npcUUID --Name of the model
-	newCard.Visible = true
-
-	-- Điền thông tin NPC vào thẻ (Tuỳ chỉnh theo tên Label trong Template của bạn)
-	local nameLabel = newCard:FindFirstChild("Name")
-	local npcImage = newCard:FindFirstChild("ItemImage")
-	local backgroundImage = newCard:FindFirstChild("Background")
-	-- local powerLabel = newCard:FindFirstChild("PowerLabel")
-	-- local rarityLabel = newCard:FindFirstChild("RarityLabel")
-
-	if npcRecord.isEquipped == true then
-		newCard:FindFirstChild("Equipped").Visible = true
-	end
-
-	if nameLabel then
-		nameLabel.Text = npcBaseData.Model or "??;"
-	end
-
-	if npcImage then
-		npcImage.Image = npcBaseData.Image
-	end
-
-	if backgroundImage then
-		local rarityBackgroundID = backgroundImage:GetAttribute(npcRarity)
-		if rarityBackgroundID then
-			backgroundImage.Image = rarityBackgroundID
+	for uuid, record in pairs(ClientNPCStore.Records) do
+		if record.isEquipped then
+			table.insert(equippedRecords, { UUID = uuid, Record = record })
+		else
+			local groupKey = tostring(record.Index) .. "_" .. tostring(record.Rarity)
+			if not unequippedGroups[groupKey] then
+				unequippedGroups[groupKey] = {
+					Count = 0,
+					Index = record.Index,
+					Rarity = record.Rarity,
+				}
+			end
+			unequippedGroups[groupKey].Count += 1
 		end
 	end
-	-- if powerLabel then powerLabel.Text = "Power: " .. (npcRecord.Power or 0) end
-	-- if rarityLabel then rarityLabel.Text = npcRecord.Rarity or "Common" end
 
-	newCard.Parent = employeesHolder
+	local activeCards = {}
 
-	-- Lưu vào map để có thể xóa sau này
-	uuidToCardMap[npcUUID] = newCard
+	-- 1. Thẻ Đang Làm Việc (Equipped)
+	for _, data in ipairs(equippedRecords) do
+		local uuid = data.UUID
+		local record = data.Record
+		activeCards[uuid] = true
 
-	newCard.MouseButton1Click:Connect(function()
-		OnItemSelected(npcUUID, "NPC")
-	end)
-end
+		local card = employeesHolder:FindFirstChild(uuid)
+		if not card then
+			card = npcCardTemplate:Clone()
+			card.Name = uuid
+			card.Visible = true
+			card.Parent = employeesHolder
+			card.MouseButton1Click:Connect(function()
+				OnItemSelected(uuid, "NPC")
+			end)
+		end
 
-local function UpdateNPCCard(employeeUUID: string)
-	--This one be called to take values from the ClientNPCStore and update the card
-	local employeeRecord = ClientNPCStore.GetRecord(employeeUUID)
-	if not employeeRecord then
-		return
+		card.LayoutOrder = 1 -- Ghim lên đầu
+		local npcBaseData = NPCDataUtil.GetDataByIndexAndRarity(record.Index, record.Rarity)
+
+		local nameLabel = card:FindFirstChild("EmployeeName")
+		if nameLabel then
+			nameLabel.Text = npcBaseData.Model or "??"
+		end
+		if card:FindFirstChild("ItemImage") then
+			card.ItemImage.Image = npcBaseData.Image
+		end
+		if card:FindFirstChild("Equipped") then
+			card.Equipped.Visible = true
+		end
+		if card:FindFirstChild("Quantity") then
+			card.Quantity.Visible = false
+		end
+
+		if card:FindFirstChild("Background") then
+			local bgID = card.Background:GetAttribute(record.Rarity)
+			if bgID then
+				card.Background.Image = bgID
+			end
+		end
 	end
 
-	--Thong tin tren card gom co hinh anh, equippedText va level, nhung hinh anh hien tai thi la gia tri fixed
-	local employeeCard = employeesHolder:FindFirstChild(employeeUUID)
-	if not employeeCard then
-		warn("Employee card is not found of " .. employeeUUID)
-		return
+	-- 2. Thẻ Rảnh Rỗi (Unequipped) - Gộp nhóm
+	for groupKey, data in pairs(unequippedGroups) do
+		activeCards[groupKey] = true
+
+		local card = employeesHolder:FindFirstChild(groupKey)
+		if not card then
+			card = npcCardTemplate:Clone()
+			card.Name = groupKey
+			card.Visible = true
+			card.Parent = employeesHolder
+			card.MouseButton1Click:Connect(function()
+				-- Tìm 1 UUID bất kỳ đang rảnh rỗi thuộc nhóm này
+				local targetUUID = nil
+				for u, r in pairs(ClientNPCStore.Records) do
+					if not r.isEquipped and (tostring(r.Index) .. "_" .. tostring(r.Rarity)) == groupKey then
+						targetUUID = u
+						break
+					end
+				end
+				if targetUUID then
+					OnItemSelected(targetUUID, "NPC")
+				end
+			end)
+		end
+
+		card.LayoutOrder = 100 -- Xếp phía sau
+		local npcBaseData = NPCDataUtil.GetDataByIndexAndRarity(data.Index, data.Rarity)
+
+		local nameLabel = card:FindFirstChild("EmployeeName")
+		if nameLabel then
+			nameLabel.Text = npcBaseData.Model or "??"
+		end
+		if card:FindFirstChild("ItemImage") then
+			card.ItemImage.Image = npcBaseData.Image
+		end
+		if card:FindFirstChild("Equipped") then
+			card.Equipped.Visible = false
+		end
+
+		local quantityLabel = card:FindFirstChild("Quantity")
+		if quantityLabel then
+			quantityLabel.Visible = true
+			quantityLabel.Text = "x" .. tostring(data.Count)
+		end
+
+		if card:FindFirstChild("Background") then
+			local bgID = card.Background:GetAttribute(data.Rarity)
+			if bgID then
+				card.Background.Image = bgID
+			end
+		end
 	end
 
-	local isEmployeeEquipped = employeeRecord.isEquipped
-
-	if isEmployeeEquipped == true then
-		employeeCard.Equipped.Visible = true
-	else
-		employeeCard.Equipped.Visible = false
-	end
-end
-
--- Xóa thẻ NPC khỏi EmployeesHolder khi NPC bị bán/xóa
-local function RemoveNPCCard(npcUUID: string)
-	local card = uuidToCardMap[npcUUID]
-	if card then
-		card:Destroy()
-		uuidToCardMap[npcUUID] = nil
+	-- 3. Dọn dẹp thẻ cũ
+	for _, child in ipairs(employeesHolder:GetChildren()) do
+		if child:IsA("GuiButton") and child.Name ~= "NPCCardTemplate" then
+			if not activeCards[child.Name] then
+				child:Destroy()
+			end
+		end
 	end
 end
 --ReplaceService TODO: chuyen handle prompt nay ve dung vi tri cua nos
@@ -363,28 +411,28 @@ end)
 --Receive event from server if the player has upgraded succesfully, only the uuid and the level got back
 
 --Observers
-ClientNPCStore.RecordAdded.Event:Connect(function(npcUUID, npcRecord)
-	AddNPCCard(npcUUID, npcRecord)
-end)
-ClientNPCStore.RecordUpdated.Event:Connect(function(npcUUID, npcRecord)
-	--Update detail frame
-	if currentSelectedItemIndex == npcUUID then
-		CreateDetailPanel(npcUUID, "NPC")
-	end
+local function OnRecordsChanged()
+	SyncNPCCards()
 
-	--Update employee card
-	UpdateNPCCard(npcUUID)
-end)
-ClientNPCStore.RecordRemoved.Event:Connect(function(npcUUID)
-	RemoveNPCCard(npcUUID)
-	-- Nếu đang xem NPC bị xóa thì đóng detail panel
-	if currentSelectedItemIndex == npcUUID then
-		SetUILayoutState(false, "NPC")
-		currentSelectedItemIndex = nil
-		currentSelectedItemType = nil
-		npcDetailFrame:SetAttribute("ActiveUUID", "")
+	-- Update detail frame if selected item still exists, or close it if deleted
+	if currentSelectedItemType == "NPC" and currentSelectedItemIndex then
+		-- In grouped mode, currentSelectedItemIndex could be a UUID (if selected from group or equipped)
+		-- Let's check if the record still exists and is accessible
+		local record = ClientNPCStore.GetRecord(currentSelectedItemIndex)
+		if not record then
+			SetUILayoutState(false, "NPC")
+			currentSelectedItemIndex = nil
+			currentSelectedItemType = nil
+			npcDetailFrame:SetAttribute("ActiveUUID", "")
+		else
+			CreateDetailPanel(currentSelectedItemIndex, "NPC")
+		end
 	end
-end)
+end
+
+ClientNPCStore.RecordAdded.Event:Connect(OnRecordsChanged)
+ClientNPCStore.RecordUpdated.Event:Connect(OnRecordsChanged)
+ClientNPCStore.RecordRemoved.Event:Connect(OnRecordsChanged)
 
 --PlaceButton: Connect MỘT LẦN DUY NHẤT ở top-level, đọc currentSelectedItemIndex khi click
 local function HandlePlaceButtonClicked()
