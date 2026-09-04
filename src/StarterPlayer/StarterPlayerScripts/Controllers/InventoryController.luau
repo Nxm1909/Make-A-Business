@@ -8,6 +8,8 @@ local StarterPlayer = game:GetService("StarterPlayer")
 --Utils
 local npcDataUtil = require(RS.Shared.Utils.NPCUtils)
 local ClientNPCStore = require(StarterPlayer.StarterPlayerScripts.Controllers.ClientNPCStore)
+local CardUtil = require(StarterPlayer.StarterPlayerScripts.Utils.CardUtil)
+local InventorySortUtil = require(StarterPlayer.StarterPlayerScripts.Utils.InventorySortUtil)
 
 --Objects data
 local setupData = require(RS.Shared.Data.SetupData)
@@ -238,6 +240,7 @@ end
 local function SyncNPCCards()
 	local equippedRecords = {}
 	local unequippedGroups = {}
+	local cardsArray = {} --Sử dụng để lưu ref tới các cards dưới dạng table index 1,2,3
 
 	for uuid, record in pairs(ClientNPCStore.Records) do
 		if record.isEquipped then
@@ -261,7 +264,6 @@ local function SyncNPCCards()
 	for _, data in ipairs(equippedRecords) do
 		local uuid = data.UUID
 		local record = data.Record
-		activeCards[uuid] = true
 
 		local card = employeesHolder:FindFirstChild(uuid)
 		if not card then
@@ -274,8 +276,15 @@ local function SyncNPCCards()
 			end)
 		end
 
+		activeCards[uuid] = card --
+
 		card.LayoutOrder = 1 -- Ghim lên đầu
 		local npcBaseData = NPCDataUtil.GetDataByIndexAndRarity(record.Index, record.Rarity)
+
+		--Set attributes cho thẻ
+		CardUtil.SetAttribute("Power", npcBaseData.Power, card)
+		CardUtil.SetAttribute("Cooldown", npcBaseData.Cooldown, card)
+		CardUtil.SetAttribute("Rarity", npcBaseData.Rarity, card)
 
 		local nameLabel = card:FindFirstChild("EmployeeName")
 		if nameLabel then
@@ -301,8 +310,6 @@ local function SyncNPCCards()
 
 	-- 2. Thẻ Rảnh Rỗi (Unequipped) - Gộp nhóm
 	for groupKey, data in pairs(unequippedGroups) do
-		activeCards[groupKey] = true
-
 		local card = employeesHolder:FindFirstChild(groupKey)
 		if not card then
 			card = npcCardTemplate:Clone()
@@ -324,8 +331,14 @@ local function SyncNPCCards()
 			end)
 		end
 
+		activeCards[groupKey] = card
+
 		card.LayoutOrder = 100 -- Xếp phía sau
 		local npcBaseData = NPCDataUtil.GetDataByIndexAndRarity(data.Index, data.Rarity)
+		--Set attributes cho thẻ
+		CardUtil.SetAttribute("Power", npcBaseData.Power, card)
+		CardUtil.SetAttribute("Cooldown", npcBaseData.Cooldown, card)
+		CardUtil.SetAttribute("Rarity", npcBaseData.Rarity, card)
 
 		local nameLabel = card:FindFirstChild("EmployeeName")
 		if nameLabel then
@@ -360,6 +373,12 @@ local function SyncNPCCards()
 			end
 		end
 	end
+
+	for _, card in pairs(activeCards) do
+		table.insert(cardsArray, card)
+	end
+	--4.Hiện tại sort tạm inventory ở đây
+	InventorySortUtil.Sort(cardsArray, "Power", true)
 end
 --ReplaceService TODO: chuyen handle prompt nay ve dung vi tri cua nos
 ProximityPromptService.PromptTriggered:Connect(function(triggeredPrompt: ProximityPrompt, playerTriggered: Player)
