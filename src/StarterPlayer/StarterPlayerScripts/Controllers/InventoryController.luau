@@ -285,6 +285,7 @@ local function SyncNPCCards()
 		CardUtil.SetAttribute("Power", npcBaseData.Power, card)
 		CardUtil.SetAttribute("Cooldown", npcBaseData.Cooldown, card)
 		CardUtil.SetAttribute("Rarity", npcBaseData.Rarity, card)
+		CardUtil.SetAttribute("IsEquipped", true, card)
 
 		local nameLabel = card:FindFirstChild("EmployeeName")
 		if nameLabel then
@@ -339,6 +340,7 @@ local function SyncNPCCards()
 		CardUtil.SetAttribute("Power", npcBaseData.Power, card)
 		CardUtil.SetAttribute("Cooldown", npcBaseData.Cooldown, card)
 		CardUtil.SetAttribute("Rarity", npcBaseData.Rarity, card)
+		CardUtil.SetAttribute("IsEquipped", false, card)
 
 		local nameLabel = card:FindFirstChild("EmployeeName")
 		if nameLabel then
@@ -374,11 +376,8 @@ local function SyncNPCCards()
 		end
 	end
 
-	for _, card in pairs(activeCards) do
-		table.insert(cardsArray, card)
-	end
-	--4.Hiện tại sort tạm inventory ở đây
-	InventorySortUtil.Sort(cardsArray, "Power", true)
+	-- 4. Sắp xếp lại danh sách thẻ trong kho theo tiêu chí hiện tại
+	InventorySortUtil.Sort(employeesHolder)
 end
 --ReplaceService TODO: chuyen handle prompt nay ve dung vi tri cua nos
 ProximityPromptService.PromptTriggered:Connect(function(triggeredPrompt: ProximityPrompt, playerTriggered: Player)
@@ -487,6 +486,7 @@ task.spawn(function()
 	InventoryController.OpenInventory()
 	InventoryController.CloseInventory()
 	HandleTabButtonSelected()
+	InventorySortUtil.Init(mainInventory.CategoryButton, mainInventory.SortOrder, employeesHolder)
 
 	-- Ẩn ProximityPrompt ở Base của người khác
 	local function UpdatePromptVisibility(prompt: ProximityPrompt)

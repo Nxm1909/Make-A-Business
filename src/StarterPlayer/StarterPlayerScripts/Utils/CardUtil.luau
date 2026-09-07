@@ -3,8 +3,12 @@ local CardUtil = {}
 local RARITY_WEIGHT = {
 	["Common"] = 1,
 	["UnCommon"] = 2,
+	["Uncommon"] = 2,
 	["Rare"] = 3,
-	["Legend"] = 4,
+	["Epic"] = 4,
+	["Legend"] = 5,
+	["Legendary"] = 5,
+	["Mythic"] = 6,
 }
 
 function CardUtil.SetAttribute(attributeName: string, value: any, uiElement)
