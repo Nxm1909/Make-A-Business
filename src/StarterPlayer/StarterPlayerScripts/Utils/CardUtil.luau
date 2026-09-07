@@ -3,10 +3,8 @@ local CardUtil = {}
 local RARITY_WEIGHT = {
 	["Common"] = 1,
 	["UnCommon"] = 2,
-	["Uncommon"] = 2,
 	["Rare"] = 3,
 	["Epic"] = 4,
-	["Legend"] = 5,
 	["Legendary"] = 5,
 	["Mythic"] = 6,
 }
