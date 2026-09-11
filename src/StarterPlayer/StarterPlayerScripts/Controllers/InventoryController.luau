@@ -120,6 +120,7 @@ local function HandleTabButtonSelected()
 		--Close detailFrame va reset currentselectedItem
 		SetUILayoutState(false, nil)
 		currentSelectedItemIndex = nil
+		InventorySortUtil.SetCurrentTab("Setups", setupsHolder)
 	end)
 
 	employeesButton.Activated:Connect(function()
@@ -132,6 +133,7 @@ local function HandleTabButtonSelected()
 		--Close detailFrame va reset currentselectedItem
 		SetUILayoutState(false, nil)
 		currentSelectedItemIndex = nil
+		InventorySortUtil.SetCurrentTab("Employees", employeesHolder)
 	end)
 end
 
@@ -215,6 +217,7 @@ function InventoryController.AddsetupCard(itemIndex: string, quantity: number) -
 		if quantityLabel and itemImage then
 			quantityLabel.Text = "x" .. quantity
 		end
+		existingItem:SetAttribute("Quantity", quantity)
 	else
 		local newItem = templateItem:Clone() --This new item is a text button--
 		newItem.Name = itemIndex
@@ -224,6 +227,16 @@ function InventoryController.AddsetupCard(itemIndex: string, quantity: number) -
 		local quantityLabel = newItem:FindFirstChild("Quantity")
 		local itemName = newItem:FindFirstChild("Name")
 		local itemImage = newItem:FindFirstChild("ItemImage")
+
+		local info = setupData[itemIndex]
+		if info then
+			CardUtil.SetAttribute("Price", info.Price, newItem)
+			CardUtil.SetAttribute("Multiplier", info.MoneyMultiply, newItem)
+			CardUtil.SetAttribute("Power", info.MoneyMultiply, newItem)
+			CardUtil.SetAttribute("Cooldown", info.CooldownReduction, newItem)
+			CardUtil.SetAttribute("Quantity", quantity, newItem)
+			CardUtil.SetAttribute("DisplayName", info.Name, newItem)
+		end
 
 		if quantityLabel and itemImage then
 			quantityLabel.Text = "x" .. quantity
@@ -235,6 +248,9 @@ function InventoryController.AddsetupCard(itemIndex: string, quantity: number) -
 			OnItemSelected(itemIndex, "Setup")
 		end)
 	end
+
+	InventorySortUtil.Sort(setupsHolder)
+	InventorySortUtil.ApplySearch(setupsHolder)
 end
 
 local function SyncNPCCards()
@@ -286,6 +302,7 @@ local function SyncNPCCards()
 		CardUtil.SetAttribute("Cooldown", npcBaseData.Cooldown, card)
 		CardUtil.SetAttribute("Rarity", npcBaseData.Rarity, card)
 		CardUtil.SetAttribute("IsEquipped", true, card)
+		CardUtil.SetAttribute("DisplayName", npcBaseData.Model, card)
 
 		local nameLabel = card:FindFirstChild("EmployeeName")
 		if nameLabel then
@@ -341,6 +358,7 @@ local function SyncNPCCards()
 		CardUtil.SetAttribute("Cooldown", npcBaseData.Cooldown, card)
 		CardUtil.SetAttribute("Rarity", npcBaseData.Rarity, card)
 		CardUtil.SetAttribute("IsEquipped", false, card)
+		CardUtil.SetAttribute("DisplayName", npcBaseData.Model, card)
 
 		local nameLabel = card:FindFirstChild("EmployeeName")
 		if nameLabel then
@@ -378,6 +396,7 @@ local function SyncNPCCards()
 
 	-- 4. Sắp xếp lại danh sách thẻ trong kho theo tiêu chí hiện tại
 	InventorySortUtil.Sort(employeesHolder)
+	InventorySortUtil.ApplySearch(employeesHolder)
 end
 --ReplaceService TODO: chuyen handle prompt nay ve dung vi tri cua nos
 ProximityPromptService.PromptTriggered:Connect(function(triggeredPrompt: ProximityPrompt, playerTriggered: Player)
@@ -486,7 +505,13 @@ task.spawn(function()
 	InventoryController.OpenInventory()
 	InventoryController.CloseInventory()
 	HandleTabButtonSelected()
-	InventorySortUtil.Init(mainInventory.CategoryButton, mainInventory.SortOrder, employeesHolder)
+	local searchInput = mainInventory.SearchBox.Input
+	local function GetActiveContainer(): GuiObject
+		return if employeesHolder.Visible then employeesHolder else setupsHolder
+	end
+
+	InventorySortUtil.Init(mainInventory.CategoryButton, mainInventory.SortOrder, searchInput, GetActiveContainer)
+	InventorySortUtil.SetCurrentTab("Setups", setupsHolder)
 
 	-- Ẩn ProximityPrompt ở Base của người khác
 	local function UpdatePromptVisibility(prompt: ProximityPrompt)

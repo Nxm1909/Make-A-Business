@@ -1,31 +1,53 @@
 local InventorySortUtil = {}
 
-export type SortCategory = "Rarity" | "Power" | "Cooldown"
+export type TabName = "Employees" | "Setups"
+export type SortCategory = string
 
-local CATEGORIES: { SortCategory } = { "Rarity", "Power", "Cooldown" }
+local TAB_CATEGORIES: { [TabName]: { SortCategory } } = {
+	Employees = { "Rarity", "Power", "Cooldown" },
+	Setups = { "Price", "Multiplier", "Cooldown", "Quantity" },
+}
 
 local state = {
-	categoryIndex = 1, -- 1: Rarity, 2: Power, 3: Cooldown
-	isAscending = true, -- true: Ascending, false: Descending
+	currentTab = "Setups",
+	tabCategoryIndexes = {
+		Employees = 1,
+		Setups = 1,
+	},
+	isAscending = true,
+	searchQuery = "",
+	categoryButton = nil,
+	sortOrderButton = nil,
+	getActiveContainer = nil,
 }
 
 function InventorySortUtil.GetCategory(): SortCategory
-	return CATEGORIES[state.categoryIndex]
+	local list = TAB_CATEGORIES[state.currentTab] or TAB_CATEGORIES.Employees
+	local index = state.tabCategoryIndexes[state.currentTab] or 1
+	return list[index]
 end
 
 function InventorySortUtil.IsAscending(): boolean
 	return state.isAscending
 end
 
-local function UpdateButtonUI(categoryButton: GuiButton, sortOrderButton: GuiButton)
-	local catLabel = categoryButton:FindFirstChildOfClass("TextLabel")
-	if catLabel then
-		catLabel.Text = "SORT BY: " .. string.upper(InventorySortUtil.GetCategory())
+function InventorySortUtil.GetSearchQuery(): string
+	return state.searchQuery
+end
+
+local function UpdateButtonUI()
+	if state.categoryButton then
+		local catLabel = state.categoryButton:FindFirstChildOfClass("TextLabel")
+		if catLabel then
+			catLabel.Text = "SORT BY: " .. string.upper(InventorySortUtil.GetCategory())
+		end
 	end
 
-	local orderLabel = sortOrderButton:FindFirstChildOfClass("TextLabel")
-	if orderLabel then
-		orderLabel.Text = if state.isAscending then "Ascending" else "Descending"
+	if state.sortOrderButton then
+		local orderLabel = state.sortOrderButton:FindFirstChildOfClass("TextLabel")
+		if orderLabel then
+			orderLabel.Text = if state.isAscending then "Ascending" else "Descending"
+		end
 	end
 end
 
@@ -51,7 +73,30 @@ local function CompareCards(cardA: GuiObject, cardB: GuiObject, sortBy: string, 
 	return cardA.Name < cardB.Name
 end
 
--- Sắp xếp thẻ trong container (hoặc một mảng thẻ) và cập nhật LayoutOrder
+-- Lọc thẻ theo chuỗi tìm kiếm (không phân biệt hoa/thường)
+function InventorySortUtil.ApplySearch(container: GuiObject, query: string?)
+	local activeQuery = if query ~= nil then query else state.searchQuery
+	local lowerQuery = string.lower(activeQuery)
+	local isQueryEmpty = (activeQuery == "")
+
+	for _, child in ipairs(container:GetChildren()) do
+		if child:IsA("GuiButton") and child.Name ~= "NPCCardTemplate" and child.Name ~= "ItemTemplate" then
+			if isQueryEmpty then
+				child.Visible = true
+			else
+				local displayName = child:GetAttribute("DisplayName")
+				if not displayName then
+					local nameLabel = child:FindFirstChild("EmployeeName") or child:FindFirstChild("Name")
+					displayName = if nameLabel and nameLabel:IsA("TextLabel") then nameLabel.Text else child.Name
+				end
+				local lowerName = string.lower(tostring(displayName))
+				child.Visible = (string.find(lowerName, lowerQuery, 1, true) ~= nil)
+			end
+		end
+	end
+end
+
+-- Sắp xếp thẻ trong container (hoặc mảng) và cập nhật LayoutOrder
 function InventorySortUtil.Sort(containerOrList: Instance | { GuiObject }, sortBy: string?, isAscending: boolean?)
 	local activeSortBy = sortBy or InventorySortUtil.GetCategory()
 	local activeIsAscending = if isAscending ~= nil then isAscending else state.isAscending
@@ -81,20 +126,59 @@ function InventorySortUtil.Sort(containerOrList: Instance | { GuiObject }, sortB
 	end
 end
 
--- Khởi tạo và liên kết sự kiện click cho các nút Sort trên giao diện
-function InventorySortUtil.Init(categoryButton: GuiButton, sortOrderButton: GuiButton, container: GuiObject)
-	UpdateButtonUI(categoryButton, sortOrderButton)
+-- Chuyển đổi tab đang hoạt động và cập nhật lại giao diện nút bấm + sort + search
+function InventorySortUtil.SetCurrentTab(tabName: TabName, container: GuiObject)
+	state.currentTab = tabName
+	UpdateButtonUI()
+	InventorySortUtil.Sort(container)
+	InventorySortUtil.ApplySearch(container)
+end
 
+-- Khởi tạo toàn bộ hệ thống Sort & Search
+function InventorySortUtil.Init(
+	categoryButton: GuiButton,
+	sortOrderButton: GuiButton,
+	searchInput: TextBox,
+	getActiveContainer: () -> GuiObject
+)
+	state.categoryButton = categoryButton
+	state.sortOrderButton = sortOrderButton
+	state.getActiveContainer = getActiveContainer
+
+	UpdateButtonUI()
+
+	-- Sự kiện click nút Category
 	categoryButton.MouseButton1Click:Connect(function()
-		state.categoryIndex = (state.categoryIndex % #CATEGORIES) + 1
-		UpdateButtonUI(categoryButton, sortOrderButton)
-		InventorySortUtil.Sort(container)
+		local categories = TAB_CATEGORIES[state.currentTab] or TAB_CATEGORIES.Employees
+		local currentIndex = state.tabCategoryIndexes[state.currentTab] or 1
+		state.tabCategoryIndexes[state.currentTab] = (currentIndex % #categories) + 1
+
+		UpdateButtonUI()
+		local container = getActiveContainer()
+		if container then
+			InventorySortUtil.Sort(container)
+			InventorySortUtil.ApplySearch(container)
+		end
 	end)
 
+	-- Sự kiện click nút SortOrder (Ascending <-> Descending)
 	sortOrderButton.MouseButton1Click:Connect(function()
 		state.isAscending = not state.isAscending
-		UpdateButtonUI(categoryButton, sortOrderButton)
-		InventorySortUtil.Sort(container)
+		UpdateButtonUI()
+		local container = getActiveContainer()
+		if container then
+			InventorySortUtil.Sort(container)
+			InventorySortUtil.ApplySearch(container)
+		end
+	end)
+
+	-- Sự kiện gõ tìm kiếm trong ô SearchBox (responsive theo từng ký tự)
+	searchInput:GetPropertyChangedSignal("Text"):Connect(function()
+		state.searchQuery = searchInput.Text
+		local container = getActiveContainer()
+		if container then
+			InventorySortUtil.ApplySearch(container)
+		end
 	end)
 end
 
