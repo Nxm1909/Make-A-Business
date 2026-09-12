@@ -11,6 +11,7 @@ local ShopController = require(Controllers:WaitForChild("ShopController"))
 local InventoryController = require(Controllers:WaitForChild("InventoryController"))
 local HireNPCUI = require(UIFolder:WaitForChild("HireNPCUI"))
 local MoneyPadController = require(Controllers:WaitForChild("MoneyPadController"))
+local EmployeeVisualController = require(Controllers:WaitForChild("EmployeeVisualController"))
 
 local Remotes = RS:WaitForChild("Remotes")
 

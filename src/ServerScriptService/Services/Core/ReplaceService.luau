@@ -119,7 +119,7 @@ function ReplaceService.ReplaceEmployee(player: Player, slotNum: number, newEmpl
 
 	local newEmployeeRecord = DataManager.GetNPCRecord(player, newEmployeeUUID)
 	local npcBaseData = npcDataUtil.GetDataByIndexAndRarity(newEmployeeRecord.Index, newEmployeeRecord.Rarity) --Dung de lay model va name de spawn trong base
-	Base.ReplaceEmployeeAtSlot(player, slotNum, npcBaseData.Model)
+	Base.ReplaceEmployeeAtSlot(player, slotNum, npcBaseData)
 end
 RS.Remotes.Inventory.ReplaceSetup.OnServerEvent:Connect(ReplaceService.ReplaceSetup)
 RS.Remotes.Inventory.ReplaceEmployee.OnServerEvent:Connect(ReplaceService.ReplaceEmployee)

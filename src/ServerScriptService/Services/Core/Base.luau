@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
+local CollectionService = game:GetService("CollectionService")
 
 --MODULES
 local DataManager = require(ServerScriptService.Services.DataService.DataManager)
@@ -66,7 +67,7 @@ function Base.RemovePlayer(player: Player)
 			end
 			Base.EmployeeObjects[player.UserId] = nil
 		end
-		
+
 		-- Dọn dẹp bàn ghế
 		if playerBase:FindFirstChild("Tables") then
 			for _, setup in playerBase.Tables:GetChildren() do
@@ -111,34 +112,44 @@ local function LoadExistedEmployeeAtSetup(player: Player, slotNum: number, setup
 		warn("Can't get employeeRecord")
 		return
 	end
-	
+
 	local NPCPivot = setupModel:FindFirstChild("NPCPivot")
-	if not NPCPivot then return end
-	
+	if not NPCPivot then
+		return
+	end
+
 	local employeeBaseData = npcDataUtil.GetDataByIndexAndRarity(employeeRecord.Index, employeeRecord.Rarity)
-	
+
 	-- Dùng PoolManager thay vì Clone()
 	local npcObject = PoolManager.Get(employeeBaseData.Model, NPCPivot)
 	local employeeModel = npcObject.Model
-	
+
+	employeeModel:SetAttribute("Cooldown", employeeBaseData.Cooldown) --Cooldown attribute dùng để visualbar
+	employeeModel:SetAttribute("Slot", slotNum)
+	CollectionService:AddTag(employeeModel, "ActiveEmployee") --Sử dụng collectionService để bắt đầu visualbar
+
 	-- Xóa bỏ ProximityPrompt HireNPC (bị dính từ lúc rút ra khỏi Pool)
 	local targetPart = employeeModel:FindFirstChild("HumanoidRootPart") or employeeModel
 	local prox = targetPart:FindFirstChild("HireNPC")
-	if prox then prox:Destroy() end
-	
+	if prox then
+		prox:Destroy()
+	end
+
 	-- Set PrimaryPart / Pivot
 	local primaryPart = employeeModel:FindFirstChild("HumanoidRootPart") or employeeModel:FindFirstChild("Torso")
 	if primaryPart then
 		employeeModel.PrimaryPart = primaryPart
 	end
-	
+
 	-- Giữ chân nhân viên tại bàn (để không bị rớt xuyên map nếu NPCPivot không có CanCollide)
 	local hrp = employeeModel:FindFirstChild("HumanoidRootPart")
-	if hrp then hrp.Anchored = true end
+	if hrp then
+		hrp.Anchored = true
+	end
 
 	employeeModel.Parent = NPCPivot
 	employeeModel:PivotTo(NPCPivot.CFrame)
-	
+
 	-- Lưu lại npcObject để thu hồi sau này
 	if not Base.EmployeeObjects[player.UserId] then
 		Base.EmployeeObjects[player.UserId] = {}
@@ -282,7 +293,12 @@ function Base.ReplaceSetupAtSlot(player: Player, slotNum: number, newSetupName: 
 	end
 end
 
-function Base.ReplaceEmployeeAtSlot(player: Player, slotNum: number, npcModelName: string)
+function Base.ReplaceEmployeeAtSlot(player: Player, slotNum: number, npcBaseData)
+	local npcModelName = npcBaseData.Model
+	if not npcModelName then
+		return
+	end
+
 	local playerBase = Base.Bases[player.UserId]
 	if not playerBase then
 		warn("Cant find player's Base")
@@ -298,8 +314,10 @@ function Base.ReplaceEmployeeAtSlot(player: Player, slotNum: number, npcModelNam
 			break
 		end
 	end
-	
-	if not spawnLocation then return end
+
+	if not spawnLocation then
+		return
+	end
 
 	-- Thu hồi NPC cũ đang đứng ở bàn này về Pool
 	if Base.EmployeeObjects[player.UserId] and Base.EmployeeObjects[player.UserId][slotNum] then
@@ -310,25 +328,33 @@ function Base.ReplaceEmployeeAtSlot(player: Player, slotNum: number, npcModelNam
 
 	local npcObject = PoolManager.Get(npcModelName, spawnLocation)
 	local npcModel = npcObject.Model
-	
+
+	npcModel:SetAttribute("Cooldown", npcBaseData.Cooldown) --Attribute cooldown dùng để tính visual bar
+	npcModel:SetAttribute("Slot", slotNum)
+	CollectionService:AddTag(npcModel, "ActiveEmployee") --Start visual bar bằng InstanceAddedSignal
+
 	-- Xóa bỏ ProximityPrompt HireNPC (bị dính từ lúc rút ra khỏi Pool)
 	local targetPart = npcModel:FindFirstChild("HumanoidRootPart") or npcModel
 	local prox = targetPart:FindFirstChild("HireNPC")
-	if prox then prox:Destroy() end
-	
+	if prox then
+		prox:Destroy()
+	end
+
 	-- Set PrimaryPart / Pivot
 	local primaryPart = npcModel:FindFirstChild("HumanoidRootPart") or npcModel:FindFirstChild("Torso")
 	if primaryPart then
 		npcModel.PrimaryPart = primaryPart
 	end
-	
+
 	-- Giữ chân nhân viên tại bàn (để không bị rớt xuyên map)
 	local hrp = npcModel:FindFirstChild("HumanoidRootPart")
-	if hrp then hrp.Anchored = true end
-	
+	if hrp then
+		hrp.Anchored = true
+	end
+
 	npcModel.Parent = spawnLocation
 	npcModel:PivotTo(spawnLocation.CFrame)
-	
+
 	-- Lưu lại NPC mới
 	if not Base.EmployeeObjects[player.UserId] then
 		Base.EmployeeObjects[player.UserId] = {}

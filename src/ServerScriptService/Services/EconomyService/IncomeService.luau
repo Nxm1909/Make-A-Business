@@ -130,7 +130,7 @@ function IncomeService.ProcessOnlineIncome()
 								--Luu vao trong visual array de visual billboard va popup money
 								--Luu y la billboard ui loop lien tuc nen khong can quan tam
 								table.insert(incomeVisualThisTick, {
-									UUDI = employeeUUID,
+									SlotNum = tonumber(slotNum), --để slot nào vừa cộng tiền
 									Amount = totalMoneyEarned,
 								})
 							end
@@ -140,6 +140,7 @@ function IncomeService.ProcessOnlineIncome()
 
 				if #incomeVisualThisTick > 0 then
 					--TODO: Fire event toi client de pop up cash
+					RS.Remotes.BaseEvents.EmployeeMoneyBar:FireClient(player, incomeVisualThisTick)
 				end
 
 				-- Dọn dẹp rác: Nếu có timer nào trong playerTimers mà không nằm trong currentActiveUUIDs thì xóa luôn
