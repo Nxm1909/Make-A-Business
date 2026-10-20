@@ -2,7 +2,6 @@
 local IncomeCalculator = require(script.Parent.IncomeCalculator)
 
 type Employee = IncomeCalculator.Employee
-type Setup = IncomeCalculator.Setup
 type Slot = { Setup: string?, Employee: string? }
 type PlayerData = { Slots: { [number | string]: Slot }, LastPlayed: number }
 type IncomeVisual = { SlotNum: number, Amount: number }
@@ -15,7 +14,6 @@ export type Dependencies = {
 		GetNPCRecord: (Player, string) -> Employee?,
 		AddUncollectedCash: (Player, number) -> (),
 	},
-	Setups: { [string]: Setup },
 	IncomeVisual: RemoteEvent,
 	Now: () -> number,
 }
@@ -25,7 +23,7 @@ local IncomeService = {}
 local dependencies: Dependencies? = nil
 local running = false
 local accumulatedTime = 0
-local timers: { [number]: { [string]: number } } = {}
+local remainders: { [number]: { [string]: number } } = {}
 local heartbeatConnection: RBXScriptConnection? = nil
 local removingConnection: RBXScriptConnection? = nil
 
@@ -34,28 +32,27 @@ local function getDependencies(): Dependencies
 	return dependencies
 end
 
-local function getSlotRate(context: Dependencies, player: Player, slot: Slot): (IncomeCalculator.Rate?, string?)
+local function getSlotRate(context: Dependencies, player: Player, slot: Slot): (number?, string?)
 	if type(slot) ~= "table" or type(slot.Setup) ~= "string" or slot.Setup == ""
 		or type(slot.Employee) ~= "string" or slot.Employee == "" then
 		return nil, nil
 	end
-	local setup = context.Setups[slot.Setup]
 	local employee = context.Data.GetNPCRecord(player, slot.Employee)
-	if type(setup) ~= "table" or type(employee) ~= "table" then
+	if type(employee) ~= "table" then
 		return nil, nil
 	end
-	return IncomeCalculator.GetRate(employee, setup), slot.Employee
+	return IncomeCalculator.GetRate(employee), slot.Employee
 end
 
-local function updatePlayer(context: Dependencies, player: Player)
+local function updatePlayer(context: Dependencies, player: Player, elapsed: number)
 	local data = context.Data.GetData(player)
 	if not data or type(data.Slots) ~= "table" then
-		timers[player.UserId] = nil
+		remainders[player.UserId] = nil
 		return
 	end
 
-	local playerTimers = timers[player.UserId] or {}
-	timers[player.UserId] = playerTimers
+	local playerRemainders = remainders[player.UserId] or {}
+	remainders[player.UserId] = playerRemainders
 	local activeEmployees: { [string]: boolean } = {}
 	local visuals: { IncomeVisual } = {}
 	for slotKey, slot in data.Slots do
@@ -68,16 +65,16 @@ local function updatePlayer(context: Dependencies, player: Player)
 			continue
 		end
 		activeEmployees[uuid] = true
-		local amount, remaining, cycles = IncomeCalculator.Advance(rate, playerTimers[uuid], TICK_INTERVAL)
-		playerTimers[uuid] = remaining
-		if cycles > 0 then
+		local amount, remainder = IncomeCalculator.Advance(rate, playerRemainders[uuid], elapsed)
+		playerRemainders[uuid] = remainder
+		if amount > 0 then
 			context.Data.AddUncollectedCash(player, amount)
 			table.insert(visuals, { SlotNum = slotNumber, Amount = amount })
 		end
 	end
-	for uuid in playerTimers do
+	for uuid in playerRemainders do
 		if not activeEmployees[uuid] then
-			playerTimers[uuid] = nil
+			playerRemainders[uuid] = nil
 		end
 	end
 	if #visuals > 0 then
@@ -87,12 +84,12 @@ end
 
 function IncomeService.Init(context: Dependencies)
 	assert(not running, "Stop IncomeService before initializing it again")
-	assert(context.Players and context.Heartbeat and context.Data and context.Setups and context.IncomeVisual,
-		"IncomeService.Init requires Players, Heartbeat, Data, Setups and IncomeVisual")
+	assert(context.Players and context.Heartbeat and context.Data and context.IncomeVisual,
+		"IncomeService.Init requires Players, Heartbeat, Data and IncomeVisual")
 	assert(type(context.Now) == "function", "IncomeService.Init requires a clock function")
 	dependencies = context
 	accumulatedTime = 0
-	table.clear(timers)
+	table.clear(remainders)
 end
 
 function IncomeService.Start()
@@ -102,7 +99,7 @@ function IncomeService.Start()
 	end
 	running = true
 	removingConnection = context.Players.PlayerRemoving:Connect(function(player: Player)
-		timers[player.UserId] = nil
+		remainders[player.UserId] = nil
 	end)
 	heartbeatConnection = context.Heartbeat:Connect(function(deltaTime: number)
 		if not running then
@@ -112,11 +109,11 @@ function IncomeService.Start()
 		if accumulatedTime < TICK_INTERVAL then
 			return
 		end
-		-- Preserve the existing fixed-tick cadence: one 0.5s step per wake-up,
-		-- even after a long frame. Wall-clock catch-up is a separate balance change.
+		-- Batch notifications, but pay for all elapsed time at the per-second rate.
+		local elapsed = accumulatedTime
 		accumulatedTime = 0
 		for _, player in context.Players:GetPlayers() do
-			updatePlayer(context, player)
+			updatePlayer(context, player, elapsed)
 		end
 	end)
 end
@@ -132,7 +129,7 @@ function IncomeService.Stop()
 		removingConnection = nil
 	end
 	accumulatedTime = 0
-	table.clear(timers)
+	table.clear(remainders)
 end
 
 function IncomeService.ProcessOfflineIncome(player: Player)

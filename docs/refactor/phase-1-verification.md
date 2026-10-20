@@ -1,5 +1,7 @@
 # Đợt 1 — Thu nhập online/offline
 
+> Báo cáo lịch sử cho luật tiền tại commit `3443ff4`. Người dùng đã duyệt thay luật sang Power/giây; kết quả hiện tại nằm trong [báo cáo điều chỉnh income](income-alignment-verification.md). Các ca chu kỳ/bonus dưới đây không phải spec của gameplay mới.
+
 Ngày xác nhận: 2026-10-21. Baseline: `c6256097ca93195c02d933850a224bb6bb844a12`. Nhánh: `refactor/service-lifecycle`.
 
 ## Thay đổi và lý do

@@ -46,20 +46,19 @@ function Fixture.new(sources)
 		-- Same public notification contract as the unchanged DataManager.
 		table.insert(f.PadUpdates, { Player = player, Amount = data.UncollectedCash })
 	end
-	f.Setups = { Basic = { MoneyMultiply = 1, CooldownReduction = 0 } }
 	f.VisualRemote = {}
 	function f.VisualRemote:FireClient(player, payload)
 		table.insert(f.Visuals, { Player = player, Payload = payload })
 	end
 	f.Dependencies = { Players = f.Players, Heartbeat = f.Heartbeat, Data = f.Data,
-		Setups = f.Setups, IncomeVisual = f.VisualRemote, Now = function() return f.Now end }
+		IncomeVisual = f.VisualRemote, Now = function() return f.Now end }
 	function f:Init() self.Service.Init(self.Dependencies) end
 	function f:Start() self:Init(); self.Service.Start() end
-	function f:AddPlayer(id, cooldown, power)
+	function f:AddPlayer(id, power)
 		local player = { UserId = id, Parent = self.Players }
 		local uuid = "employee-" .. id
 		self.Profiles[player] = { Data = { LastPlayed = 0, Slots = { [1] = { Setup = "Basic", Employee = uuid } },
-			NPCRecords = { [uuid] = { Power = power or 20, Cooldown = cooldown or 1 } }, UncollectedCash = 0 } }
+			NPCRecords = { [uuid] = { Power = if power == nil then 20 else power } }, UncollectedCash = 0 } }
 		table.insert(self.PlayerList, player)
 		return player, self.Profiles[player].Data, uuid
 	end

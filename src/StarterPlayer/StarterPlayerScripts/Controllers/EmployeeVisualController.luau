@@ -14,6 +14,8 @@ local employeeMoneyBarTemplate = ReplicatedStorage.Assets.UI.EmployeeMoneyBar
 local MONEY_BAR_UP_SCALED = 1.1
 local MONEY_BAR_NORMAL_SCALED = 1
 local MONEY_BAR_POP_DURATION = 0.1
+-- Presentation cadence only; employees no longer have an income cooldown.
+local MONEY_BAR_INTERVAL = 0.5
 
 --LOCAL VAR--
 local Player = Players.LocalPlayer
@@ -71,13 +73,6 @@ local function StopMoneyBarProgress(moneyBarGui)
 end
 
 local function SetupEmployeeMoneyBar(employeeModel: Model)
-	local employeeCooldown = employeeModel:GetAttribute("Cooldown")
-	if not employeeCooldown then
-		employeeModel:GetAttributeChangedSignal("Cooldown"):Wait()
-		employeeCooldown = employeeModel:GetAttribute("Cooldown")
-	end
-	employeeCooldown = tonumber(employeeCooldown) or 1
-
 	local employeeHead = employeeModel:WaitForChild("Head", 5)
 	if not employeeHead then
 		return
@@ -95,7 +90,7 @@ local function SetupEmployeeMoneyBar(employeeModel: Model)
 	employeeMoneyBar.Parent = PlayerGui
 
 	--Visual moneybar progress
-	StartMoneyBarProgress(employeeMoneyBar, employeeCooldown)
+	StartMoneyBarProgress(employeeMoneyBar, MONEY_BAR_INTERVAL)
 
 	--Clean up when employeeModel got removed from workspace
 	employeeModel.AncestryChanged:Connect(function(_, parent)

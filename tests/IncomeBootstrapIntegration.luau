@@ -44,7 +44,7 @@ return function()
 				EconomyService = { IncomeService = token(f.Service, values) },
 			}
 			local storage = {
-				Shared = { Data = { SetupData = token(f.Setups, values) }, Utils = { NPCUtils = token({ GetDataByIndexAndRarity = function() return nil end }, values) } },
+				Shared = { Utils = { NPCUtils = token({ GetDataByIndexAndRarity = function() return nil end }, values) } },
 				Remotes = { BaseEvents = { EmployeeMoneyBar = f.VisualRemote }, Inventory = { GetInventory = {
 					FireClient = function(_, player, action, ...) table.insert(snapshots, { player, action, ... }) end,
 				} } },
@@ -82,7 +82,7 @@ return function()
 		withBootstrap(1, function(f, bindings)
 			assert(#bindings == 1, "unexpected shutdown binding count")
 			f:Tick(1); bindings[1](); f:Tick(10)
-			assert(f.Heartbeat:Count() == 0 and #f.Grants == 0, "income continued after shutdown")
+			assert(f.Heartbeat:Count() == 0 and #f.Grants == 1 and f.Grants[1].Amount == 10, "income continued after shutdown")
 		end)
 	end)
 

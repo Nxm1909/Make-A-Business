@@ -32,7 +32,6 @@ IncomeService.Init({
 	Players = Players,
 	Heartbeat = RunService.Heartbeat,
 	Data = DataManager,
-	Setups = require(RS.Shared.Data.SetupData),
 	IncomeVisual = RS.Remotes.BaseEvents.EmployeeMoneyBar,
 	Now = os.time,
 })

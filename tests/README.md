@@ -1,6 +1,6 @@
 # Economy tests — phase 1
 
-These tests cover IncomeCalculator, IncomeService and the production DataInit wiring. They do not use ProfileStore, Emitter2D, real player profiles, real remote traffic or any DataStore. No test framework package is installed.
+These tests cover the approved Power-per-second income rules, IncomeService, production DataInit wiring and the income visual's independence from legacy cooldown. They do not use ProfileStore, Emitter2D, real player profiles, real remote traffic or any DataStore. No test framework package is installed.
 
 ## Studio layout
 
@@ -12,12 +12,16 @@ ServerStorage.UnitTest
   Cases
     IncomeCalculator_Test     <- tests/Cases/IncomeCalculator_Test.luau
     IncomeService_Test        <- tests/Cases/IncomeService_Test.luau
+    EmployeeIncomeVisual_Test <- tests/Cases/EmployeeIncomeVisual_Test.luau
   Support
     IncomeFixture             <- tests/Support/IncomeFixture.luau
   Sources
     IncomeCalculator          <- current production module copy
     IncomeService             <- current production module copy
     DataInitUnderTest         <- test-only module wrapper around current DataInit
+    EmployeeVisualUnderTest   <- test-only module wrapper around current EmployeeVisualController
+  Assets
+    EmployeeMoneyBar          <- clone of ReplicatedStorage.Assets.UI.EmployeeMoneyBar
   IncomeBootstrapIntegration  <- tests/IncomeBootstrapIntegration.luau
 ServerScriptService.UnitTestRunner (Disabled = true)
 ```
@@ -50,16 +54,19 @@ end
 
 The wrapper lets the engine compile and execute the real bootstrap during Play against fakes; it does not enable `LoadStringEnabled`. Leave the Emitter2D vendor script and modules unchanged, including their Disabled state; they do not open player profiles.
 
+Generate EmployeeVisualUnderTest the same way, with only `local game = environment.game` and `local task = environment.task` before the unchanged controller body. Do not add a second return statement after its body. Visual tests use a cloned real GUI template and real model ancestry, with fake services and captured background jobs. They check construction, fixed presentation interval and cleanup; they do not render or run particles/tweens.
+
 Stop Play. Restore every captured Disabled state and remove the temporary test tree/manual runner created for this run. Verify local/Studio sources match, protected libraries are unchanged, and no fixture or gameplay-disable state remains.
 
 ## What the checks establish
 
-- Existing money rules: bonuses, offline cap/fractional cycles/aggregate rounding, online per-cycle rounding and leftover time.
-- Invalid records and cooldowns are skipped; future timestamps cannot grant negative money.
+- Approved money rules: Power is money/second, setup only gates placement; cooldown and setup bonuses are ignored. Offline retains the eight-hour cap and aggregate rounding.
+- Invalid Power and records are skipped; future timestamps cannot grant negative money.
 - Require/Init do no gameplay work; Start is idempotent; one/two/four fake players earn independently.
-- Fixed 0.5s cadence is retained; long frames do not introduce a new catch-up policy.
-- Employee changes, slot removal, player departure and Stop/restart clean their timers.
+- Notifications are batched around 0.5 seconds, with the entire accumulated frame duration paid. Fractional cash carries between settlements for each player/employee.
+- Employee changes, slot removal, player departure and Stop/restart clean fractional state.
 - Visual payload names/shape are preserved at the injected boundary. The unchanged DataManager remains responsible for UpdateMoneyPad.
 - Integration executes the actual DataInit source against fake services/sessions and verifies startup, per-player earnings and shutdown.
+- The income money bar no longer waits for or uses the legacy Cooldown attribute; presentation cadence is fixed and independent of money computation.
 
 This is not a full-game playthrough, a rendering benchmark or an actual multi-client network test. Those should be run separately with isolated save data when later subsystems are refactored.
