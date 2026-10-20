@@ -32,7 +32,7 @@ return function(t)
 				local gui = playerGui:FindFirstChild("MoneyBar_Employee_1")
 				t.expect.truthy(gui)
 				t.expect.equal(gui.Adornee, employee.Head)
-				t.expect.equal(tweenDurations[1], 0.5)
+				t.expect.equal(tweenDurations[1], 1)
 				t.expect.equal(#tweenDurations, 3)
 				t.expect.equal(#jobs, 1)
 				employee.Parent = nil

@@ -15,7 +15,7 @@ local MONEY_BAR_UP_SCALED = 1.1
 local MONEY_BAR_NORMAL_SCALED = 1
 local MONEY_BAR_POP_DURATION = 0.1
 -- Presentation cadence only; employees no longer have an income cooldown.
-local MONEY_BAR_INTERVAL = 0.5
+local MONEY_BAR_INTERVAL = 1
 
 --LOCAL VAR--
 local Player = Players.LocalPlayer

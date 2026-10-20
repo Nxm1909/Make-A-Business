@@ -63,7 +63,7 @@ function Fixture.new(sources)
 		return player, self.Profiles[player].Data, uuid
 	end
 	function f:Tick(count, delta)
-		for _ = 1, count do self.Heartbeat:Fire(delta or 0.5) end
+		for _ = 1, count do self.Heartbeat:Fire(delta or 1) end
 	end
 	function f:Destroy() self.Service.Stop(); self.Modules:Destroy() end
 	return f
