@@ -1,166 +1,159 @@
 --!strict
-local Debris = game:GetService("Debris")
-local ServerScriptService = game:GetService("ServerScriptService")
-local RS = game:GetService("ReplicatedStorage")
-local Players = game:GetService("Players")
+local IncomeCalculator = require(script.Parent.IncomeCalculator)
 
-local DataManager = require(ServerScriptService.Services.DataService.DataManager)
+type Employee = IncomeCalculator.Employee
+type Setup = IncomeCalculator.Setup
+type Slot = { Setup: string?, Employee: string? }
+type PlayerData = { Slots: { [number | string]: Slot }, LastPlayed: number }
+type IncomeVisual = { SlotNum: number, Amount: number }
 
---Utils
-local SetupData = require(RS.Shared.Data.SetupData)
+export type Dependencies = {
+	Players: Players,
+	Heartbeat: RBXScriptSignal,
+	Data: {
+		GetData: (Player) -> PlayerData?,
+		GetNPCRecord: (Player, string) -> Employee?,
+		AddUncollectedCash: (Player, number) -> (),
+	},
+	Setups: { [string]: Setup },
+	IncomeVisual: RemoteEvent,
+	Now: () -> number,
+}
 
-local TICK_RATE_LOOP = 0.5 --Time for looping through each player to calculate their money
-local OFFLINE_CAP = 28800 --offline max seconds
-
+local TICK_INTERVAL = 0.5
 local IncomeService = {}
+local dependencies: Dependencies? = nil
+local running = false
+local accumulatedTime = 0
+local timers: { [number]: { [string]: number } } = {}
+local heartbeatConnection: RBXScriptConnection? = nil
+local removingConnection: RBXScriptConnection? = nil
 
-local activeTimers = {}
-
-function IncomeService.ProcessOfflineIncome(player: Player)
-	local playerData = DataManager.GetData(player)
-	if not playerData then
-		return
-	end
-	local lastPlayedTime = playerData.LastPlayed
-	if lastPlayedTime == 0 then
-		return
-	end
-
-	local offlineTime = os.time() - lastPlayedTime
-	if offlineTime >= OFFLINE_CAP then
-		offlineTime = OFFLINE_CAP
-	end
-
-	print("Playe has been offline for " .. offlineTime)
-	local totalOfflineMoney = 0
-
-	--Loop through all employees in player slot
-	local slotsData = playerData.Slots
-	for key, value in pairs(slotsData) do
-		local setupIndex = value.Setup
-		local employeeUUID = value.Employee
-
-		--Only calculate slot has employee
-		if setupIndex and employeeUUID then
-			local setupData = SetupData[setupIndex]
-			if not setupData then
-				continue
-			end
-			local setupCashMulti = setupData.MoneyMultiply
-
-			local employeeRecord = DataManager.GetNPCRecord(player, employeeUUID)
-			if not employeeRecord then
-				continue
-			end
-			local employeePower = employeeRecord.Power
-			local cooldownReduction = setupData.CooldownReduction or 0
-			local actualCooldown = employeeRecord.Cooldown * (1 - (cooldownReduction / 100))
-			actualCooldown = math.max(actualCooldown, 0.1) --Không để chia cho 0 nếu chia cho không thì nó thành inf
-
-			local moneyGenerated = (offlineTime / actualCooldown) * employeePower * setupCashMulti
-
-			totalOfflineMoney += moneyGenerated
-		end
-	end
-
-	--Save this money amount to uncollected money
-	DataManager.AddUncollectedCash(player, math.floor(totalOfflineMoney))
-	print("Total offline money generated " .. totalOfflineMoney)
+local function getDependencies(): Dependencies
+	assert(dependencies, "Call IncomeService.Init before using the service")
+	return dependencies
 end
 
-function IncomeService.ProcessOnlineIncome()
-	task.spawn(function()
-		while task.wait(TICK_RATE_LOOP) do
-			for _, player in Players:GetPlayers() do
-				local playerData = DataManager.GetData(player)
-				if not playerData then
-					continue
-				end
+local function getSlotRate(context: Dependencies, player: Player, slot: Slot): (IncomeCalculator.Rate?, string?)
+	if type(slot) ~= "table" or type(slot.Setup) ~= "string" or slot.Setup == ""
+		or type(slot.Employee) ~= "string" or slot.Employee == "" then
+		return nil, nil
+	end
+	local setup = context.Setups[slot.Setup]
+	local employee = context.Data.GetNPCRecord(player, slot.Employee)
+	if type(setup) ~= "table" or type(employee) ~= "table" then
+		return nil, nil
+	end
+	return IncomeCalculator.GetRate(employee, setup), slot.Employee
+end
 
-				local playerSlotsData = playerData.Slots
-				--Danh sach employee visual billboard ui trong tick nay
-				local incomeVisualThisTick = {}
+local function updatePlayer(context: Dependencies, player: Player)
+	local data = context.Data.GetData(player)
+	if not data or type(data.Slots) ~= "table" then
+		timers[player.UserId] = nil
+		return
+	end
 
-				local userId = player.UserId
-				if not activeTimers[userId] then
-					activeTimers[userId] = {}
-				end
-				local playerTimers = activeTimers[userId]
+	local playerTimers = timers[player.UserId] or {}
+	timers[player.UserId] = playerTimers
+	local activeEmployees: { [string]: boolean } = {}
+	local visuals: { IncomeVisual } = {}
+	for slotKey, slot in data.Slots do
+		local slotNumber = tonumber(slotKey)
+		if not slotNumber or slotNumber <= 0 or slotNumber % 1 ~= 0 then
+			continue
+		end
+		local rate, uuid = getSlotRate(context, player, slot)
+		if not rate or not uuid then
+			continue
+		end
+		activeEmployees[uuid] = true
+		local amount, remaining, cycles = IncomeCalculator.Advance(rate, playerTimers[uuid], TICK_INTERVAL)
+		playerTimers[uuid] = remaining
+		if cycles > 0 then
+			context.Data.AddUncollectedCash(player, amount)
+			table.insert(visuals, { SlotNum = slotNumber, Amount = amount })
+		end
+	end
+	for uuid in playerTimers do
+		if not activeEmployees[uuid] then
+			playerTimers[uuid] = nil
+		end
+	end
+	if #visuals > 0 then
+		context.IncomeVisual:FireClient(player, visuals)
+	end
+end
 
-				-- Bảng lưu tạm UUID đang trang bị để dọn dẹp UUID đã gỡ
-				local currentActiveUUIDs = {}
+function IncomeService.Init(context: Dependencies)
+	assert(not running, "Stop IncomeService before initializing it again")
+	assert(context.Players and context.Heartbeat and context.Data and context.Setups and context.IncomeVisual,
+		"IncomeService.Init requires Players, Heartbeat, Data, Setups and IncomeVisual")
+	assert(type(context.Now) == "function", "IncomeService.Init requires a clock function")
+	dependencies = context
+	accumulatedTime = 0
+	table.clear(timers)
+end
 
-				for slotNum, slotData in pairs(playerSlotsData) do
-					local setupIndex = slotData.Setup
-					local employeeUUID = slotData.Employee
-
-					if employeeUUID and employeeUUID ~= "" and setupIndex and setupIndex ~= "" then
-						currentActiveUUIDs[employeeUUID] = true
-
-						local employeeRecord = DataManager.GetNPCRecord(player, employeeUUID)
-						local setupInfo = SetupData[setupIndex]
-
-						if employeeRecord and setupInfo then
-							local cooldownReduction = setupInfo.CooldownReduction or 0
-							local actualCooldown = employeeRecord.Cooldown * (1 - (cooldownReduction / 100))
-
-							--Check if empoyee existed inside the activeTimers array yet
-							if not playerTimers[employeeUUID] then
-								playerTimers[employeeUUID] = actualCooldown
-							end
-
-							--Tru di thoi gian tick rate
-							playerTimers[employeeUUID] -= TICK_RATE_LOOP
-
-							if playerTimers[employeeUUID] <= 0 then
-								local timePassed = actualCooldown + math.abs(playerTimers[employeeUUID])
-								local cyclesCompleted = math.floor(timePassed / actualCooldown)
-
-								--Tru phan con lai trong time da troi qua vao lan tiep theo
-								local leftoverTime = timePassed % actualCooldown
-								playerTimers[employeeUUID] = actualCooldown - leftoverTime
-
-								--Calculate money player get
-								local setupMultiply = setupInfo.MoneyMultiply
-								local totalMoneyEarned = math.floor(employeeRecord.Power * setupMultiply)
-									* cyclesCompleted
-
-								DataManager.AddUncollectedCash(player, totalMoneyEarned)
-
-								--Luu vao trong visual array de visual billboard va popup money
-								--Luu y la billboard ui loop lien tuc nen khong can quan tam
-								table.insert(incomeVisualThisTick, {
-									SlotNum = tonumber(slotNum), --để slot nào vừa cộng tiền
-									Amount = totalMoneyEarned,
-								})
-							end
-						end
-					end
-				end
-
-				if #incomeVisualThisTick > 0 then
-					--TODO: Fire event toi client de pop up cash
-					RS.Remotes.BaseEvents.EmployeeMoneyBar:FireClient(player, incomeVisualThisTick)
-				end
-
-				-- Dọn dẹp rác: Nếu có timer nào trong playerTimers mà không nằm trong currentActiveUUIDs thì xóa luôn
-				for uuid, _ in pairs(playerTimers) do
-					if not currentActiveUUIDs[uuid] then
-						playerTimers[uuid] = nil
-					end
-				end
-
-				-- (ĐÃ XÓA): DataManager.SaveLastPlayedTime(player) ở đây vì gọi mỗi 0.5s là quá tải DataStore!
-			end
+function IncomeService.Start()
+	local context = getDependencies()
+	if running then
+		return
+	end
+	running = true
+	removingConnection = context.Players.PlayerRemoving:Connect(function(player: Player)
+		timers[player.UserId] = nil
+	end)
+	heartbeatConnection = context.Heartbeat:Connect(function(deltaTime: number)
+		if not running then
+			return
+		end
+		accumulatedTime += deltaTime
+		if accumulatedTime < TICK_INTERVAL then
+			return
+		end
+		-- Preserve the existing fixed-tick cadence: one 0.5s step per wake-up,
+		-- even after a long frame. Wall-clock catch-up is a separate balance change.
+		accumulatedTime = 0
+		for _, player in context.Players:GetPlayers() do
+			updatePlayer(context, player)
 		end
 	end)
 end
 
--- Dọn dẹp toàn bộ Timer khi người chơi thoát
-Players.PlayerRemoving:Connect(function(player)
-	if activeTimers[player.UserId] then
-		activeTimers[player.UserId] = nil
+function IncomeService.Stop()
+	running = false
+	if heartbeatConnection then
+		heartbeatConnection:Disconnect()
+		heartbeatConnection = nil
 	end
-end)
+	if removingConnection then
+		removingConnection:Disconnect()
+		removingConnection = nil
+	end
+	accumulatedTime = 0
+	table.clear(timers)
+end
+
+function IncomeService.ProcessOfflineIncome(player: Player)
+	local context = getDependencies()
+	local data = context.Data.GetData(player)
+	if not data or type(data.Slots) ~= "table" then
+		return
+	end
+	local duration = IncomeCalculator.GetOfflineDuration(data.LastPlayed, context.Now())
+	if duration <= 0 then
+		return
+	end
+	local total = 0
+	for _, slot in data.Slots do
+		local rate = getSlotRate(context, player, slot)
+		if rate then
+			total += IncomeCalculator.CalculateOffline(rate, duration)
+		end
+	end
+	-- Data owns UncollectedCash and the existing UpdateMoneyPad notification.
+	context.Data.AddUncollectedCash(player, math.floor(total))
+end
 
 return IncomeService

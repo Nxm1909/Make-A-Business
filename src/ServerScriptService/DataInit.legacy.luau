@@ -27,6 +27,18 @@ local PlayerStore = ProfileStore.New(GetStoreName(), Template)
 DataManager.PlayerStore = PlayerStore
 DataManager.Template = Template
 
+-- Income has one server-wide lifecycle, independent of player session count.
+IncomeService.Init({
+	Players = Players,
+	Heartbeat = RunService.Heartbeat,
+	Data = DataManager,
+	Setups = require(RS.Shared.Data.SetupData),
+	IncomeVisual = RS.Remotes.BaseEvents.EmployeeMoneyBar,
+	Now = os.time,
+})
+IncomeService.Start()
+game:BindToClose(IncomeService.Stop)
+
 --Create leaderstats and sync player data
 local function InitializeData(player: Player, profile: typeof(ProfileStore:StartSessionAsync()))
 	local leaderstats = Instance.new("Folder", player)
@@ -56,8 +68,6 @@ local function InitializeData(player: Player, profile: typeof(ProfileStore:Start
 
 	--Process player's offline money
 	IncomeService.ProcessOfflineIncome(player)
-
-	IncomeService.ProcessOnlineIncome()
 
 	--Initialize player's inventory
 	RS.Remotes.Inventory.GetInventory:FireClient(player, "LoadAll", profile.Data.OwnedSetups, profile.Data.NPCRecords)
