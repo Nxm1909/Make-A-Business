@@ -1,6 +1,8 @@
 # Đợt 2 — Vòng chơi mẫu bắt employee và mang về nhà
 
-Ngày lập: 2026-10-21. **Trạng thái: PLAN — CHƯA ĐƯỢC DUYỆT TRIỂN KHAI.** Nhánh công việc: `refactor/service-lifecycle`; bắt đầu từ commit income tiền/giây đã kiểm chứng. Tài liệu này không phải cam kết rằng các cơ chế bên dưới đã được cài đặt.
+Ngày lập: 2026-10-21. **Trạng thái: ĐÃ DUYỆT VÀ THỰC HIỆN theo cập nhật của người dùng.** Nhánh công việc: `refactor/service-lifecycle`.
+
+Các mục dưới lưu đề xuất ban đầu. [Cập nhật được duyệt](phase-2-authoring-amendment.md) thay thế điểm giao tại nhà bằng line cách cửa khoảng 100 studs: qua biên nhận inventory session, sau đó mới đặt. Mọi định nghĩa object/UI/event/config dựng trong Edit. Xem [báo cáo thực hiện](phase-2-verification.md) và [authoring map](../../studio/README.md) để biết hành vi hiện tại, kết quả 83/83 ca và phần chưa triển khai.
 
 ## 1. Mục tiêu và lý do đổi thứ tự
 

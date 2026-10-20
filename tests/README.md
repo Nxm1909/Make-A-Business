@@ -1,4 +1,4 @@
-# Economy tests — phase 1
+# Economy and capture prototype tests
 
 These tests cover the approved Power-per-second income rules, IncomeService, production DataInit wiring and the income visual's independence from legacy cooldown. They do not use ProfileStore, Emitter2D, real player profiles, real remote traffic or any DataStore. No test framework package is installed.
 
@@ -13,13 +13,21 @@ ServerStorage.UnitTest
     IncomeCalculator_Test     <- tests/Cases/IncomeCalculator_Test.luau
     IncomeService_Test        <- tests/Cases/IncomeService_Test.luau
     EmployeeIncomeVisual_Test <- tests/Cases/EmployeeIncomeVisual_Test.luau
+    CaptureRules_Test         <- tests/Cases/CaptureRules_Test.luau
+    CaptureService_Test       <- tests/Cases/CaptureService_Test.luau
+    CaptureScene_Test         <- tests/Cases/CaptureScene_Test.luau
   Support
     IncomeFixture             <- tests/Support/IncomeFixture.luau
+    CaptureFixture            <- tests/Support/CaptureFixture.luau
   Sources
     IncomeCalculator          <- current production module copy
     IncomeService             <- current production module copy
     DataInitUnderTest         <- test-only module wrapper around current DataInit
     EmployeeVisualUnderTest   <- test-only module wrapper around current EmployeeVisualController
+    CaptureRules              <- production module copy
+    CaptureService            <- production module copy
+    CaptureSessionData        <- production module copy
+    CaptureBootstrapUnderTest <- optional production bootstrap wrapper for native Play integration
   Assets
     EmployeeMoneyBar          <- clone of ReplicatedStorage.Assets.UI.EmployeeMoneyBar
   IncomeBootstrapIntegration  <- tests/IncomeBootstrapIntegration.luau
@@ -63,10 +71,15 @@ Stop Play. Restore every captured Disabled state and remove the temporary test t
 - Approved money rules: Power is money/second, setup only gates placement; cooldown and setup bonuses are ignored. Offline retains the eight-hour cap and aggregate rounding.
 - Invalid Power and records are skipped; future timestamps cannot grant negative money.
 - Require/Init do no gameplay work; Start is idempotent; one/two/four fake players earn independently.
-- Notifications are batched around 0.5 seconds, with the entire accumulated frame duration paid. Fractional cash carries between settlements for each player/employee.
+- Notifications settle complete one-second intervals, carrying partial elapsed time forward; long frames produce one aggregated settlement. There is no half-second payment. Fractional cash carries between settlements for each player/employee.
 - Employee changes, slot removal, player departure and Stop/restart clean fractional state.
 - Visual payload names/shape are preserved at the injected boundary. The unchanged DataManager remains responsible for UpdateMoneyPad.
 - Integration executes the actual DataInit source against fake services/sessions and verifies startup, per-player earnings and shutdown.
 - The income money bar no longer waits for or uses the legacy Cooldown attribute; presentation cadence is fixed and independent of money computation.
+- IncomeService.Create() has independent state and cleanup; the default API still supports DataInit.
+- Capture rules/service cover claims, deadlines, directional crossing, cancellation, placement and speed purchase with fake players, signals, clock and session data.
+- CaptureScene_Test reads the authored Studio objects before starting the prototype, checking boundary distance, references, events, GUI and Tool handles. Install the scene snapshot/bindings from studio/README.md first.
+
+The final combined run has 80 unit/definition cases plus 3 bootstrap cases. The optional CaptureBootstrapUnderTest wrapper injects `game`, `script`, and `require` before the unchanged bootstrap body; it permits observing the session repository during real-object Play integration while legacy save bootstraps stay disabled. That native integration is recorded in docs/refactor/phase-2-verification.md and is separate from the fake service tests. Do not start the real legacy DataInit during these tests.
 
 This is not a full-game playthrough, a rendering benchmark or an actual multi-client network test. Those should be run separately with isolated save data when later subsystems are refactored.
